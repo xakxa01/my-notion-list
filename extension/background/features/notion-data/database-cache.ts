@@ -38,12 +38,15 @@ async function getDatabaseFull(
     const dataSource = (await dataSourceRes.json()) as {
       title?: Array<{ plain_text?: string }>
       icon?: unknown
-      properties: Record<string, { type: string }>
+      properties?: Record<string, { type: string }>
+      database_id?: string
+      parent?: { database_id?: string }
     }
 
     let titlePropertyKey = ''
     const urlPropertyKeys: string[] = []
-    for (const [key, prop] of Object.entries(dataSource.properties ?? {})) {
+    const properties = dataSource.properties ?? {}
+    for (const [key, prop] of Object.entries(properties)) {
       if (prop?.type === 'title') {
         titlePropertyKey = key
       }
@@ -51,7 +54,49 @@ async function getDatabaseFull(
         urlPropertyKeys.push(key)
       }
     }
-    if (!titlePropertyKey) throw new Error(`No title property in data source ${databaseId}`)
+
+    if (!titlePropertyKey) {
+      const fallbackId = dataSource.database_id || dataSource.parent?.database_id
+      if (fallbackId) {
+        const fallbackRes = await notionFetch(token, `/v1/databases/${fallbackId}`, {
+          method: 'GET',
+        })
+        if (fallbackRes.ok) {
+          const database = (await fallbackRes.json()) as {
+            title?: Array<{ plain_text?: string }>
+            icon?: unknown
+            properties: Record<string, { type: string }>
+          }
+          let fallbackTitleKey = ''
+          const fallbackUrlKeys: string[] = []
+          for (const [key, prop] of Object.entries(database.properties ?? {})) {
+            if (prop?.type === 'title') fallbackTitleKey = key
+            if (prop?.type === 'url') fallbackUrlKeys.push(key)
+          }
+          if (fallbackTitleKey) {
+            const name = database.title
+              ? database.title
+                  .map((t) => t.plain_text ?? '')
+                  .join('')
+                  .trim() || 'Untitled'
+              : 'Untitled'
+            return {
+              dataSourceId: databaseId,
+              name,
+              icon: parseNotionIcon(database.icon),
+              titlePropertyKey: fallbackTitleKey,
+              urlPropertyKeys: fallbackUrlKeys,
+            }
+          }
+        }
+      }
+
+      const firstPropertyKey = Object.keys(properties)[0]
+      if (!firstPropertyKey) {
+        throw new Error(`No title property in data source ${databaseId}`)
+      }
+      titlePropertyKey = firstPropertyKey
+    }
 
     const name = dataSource.title
       ? dataSource.title
