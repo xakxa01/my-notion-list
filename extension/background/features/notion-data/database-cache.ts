@@ -11,6 +11,16 @@ import { getOrderedDataSourceIds } from './data-sources'
 import { notionFetch } from './notion-client'
 import type { DatabaseInfo, Template } from './types'
 
+function extractUrlPropertyKeys(
+  properties: Record<string, { type: string }> | undefined
+): string[] {
+  const keys: string[] = []
+  for (const [key, prop] of Object.entries(properties ?? {})) {
+    if (prop?.type === 'url') keys.push(key)
+  }
+  return keys
+}
+
 async function getDatabaseFull(
   token: string,
   databaseId: string
@@ -102,9 +112,25 @@ export async function getDataSourceUrlPropertyKeys(
   token: string,
   databaseId: string
 ): Promise<string[]> {
+  const fromDataSource = async (): Promise<string[]> => {
+    const res = await notionFetch(token, `/v1/data_sources/${databaseId}`, { method: 'GET' })
+    if (!res.ok) return []
+    const data = (await res.json()) as { properties?: Record<string, { type: string }> }
+    return extractUrlPropertyKeys(data.properties)
+  }
+
+  const fromDatabase = async (): Promise<string[]> => {
+    const res = await notionFetch(token, `/v1/databases/${databaseId}`, { method: 'GET' })
+    if (!res.ok) return []
+    const data = (await res.json()) as { properties?: Record<string, { type: string }> }
+    return extractUrlPropertyKeys(data.properties)
+  }
+
   try {
-    const { urlPropertyKeys } = await getDatabaseFull(token, databaseId)
-    return urlPropertyKeys || []
+    const dsKeys = await fromDataSource()
+    if (dsKeys.length > 0) return dsKeys
+    const dbKeys = await fromDatabase()
+    return dbKeys
   } catch {
     return []
   }
