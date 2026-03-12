@@ -83,6 +83,7 @@ export async function searchDataSources(
   token: string,
   forceRefresh = false
 ): Promise<DataSource[]> {
+  let cachedSources: DataSource[] | null = null
   if (!forceRefresh) {
     const cachedRaw = await new Promise<string | undefined>((resolve) => {
       chrome.storage.local.get([DATA_SOURCES_LIST_CACHE_KEY], (r) => {
@@ -94,7 +95,10 @@ export async function searchDataSources(
       try {
         const cached = JSON.parse(cachedRaw) as { ts: number; sources: DataSource[] }
         if (Date.now() - cached.ts < DATA_SOURCES_CACHE_TTL_MS && Array.isArray(cached.sources)) {
-          return cached.sources
+          if (cached.sources.length > 0) {
+            return cached.sources
+          }
+          cachedSources = cached.sources
         }
       } catch {
         // ignore malformed cache
@@ -103,6 +107,7 @@ export async function searchDataSources(
   }
 
   const byId = new Map<string, DataSource>()
+  let didFetchOk = false
 
   const fetchSearch = async (payload: Record<string, unknown>): Promise<void> => {
     let startCursor: string | null = null
@@ -115,6 +120,7 @@ export async function searchDataSources(
         body: JSON.stringify(body),
       })
       if (!res.ok) break
+      didFetchOk = true
 
       const data = (await res.json()) as {
         results?: Array<{ object: string; id: string; title?: Array<{ plain_text: string }> }>
@@ -144,12 +150,19 @@ export async function searchDataSources(
   }
 
   const result = Array.from(byId.values())
-  await new Promise<void>((resolve) => {
-    chrome.storage.local.set(
-      { [DATA_SOURCES_LIST_CACHE_KEY]: JSON.stringify({ ts: Date.now(), sources: result }) },
-      () => resolve()
-    )
-  })
+  if (result.length > 0) {
+    await new Promise<void>((resolve) => {
+      chrome.storage.local.set(
+        { [DATA_SOURCES_LIST_CACHE_KEY]: JSON.stringify({ ts: Date.now(), sources: result }) },
+        () => resolve()
+      )
+    })
+    return result
+  }
+
+  if (!didFetchOk && cachedSources && cachedSources.length > 0) {
+    return cachedSources
+  }
 
   return result
 }

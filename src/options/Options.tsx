@@ -302,54 +302,6 @@ export default function Options() {
         </div>
       </div>
 
-      <details className="options-details">
-        <summary className="options-summary">Advanced configuration (OAuth)</summary>
-
-        <label className="options-field-label" htmlFor="oauth-client-id">
-          OAuth Client ID (Notion)
-        </label>
-        <input
-          id="oauth-client-id"
-          className="options-input"
-          type="text"
-          value={oauthClientId}
-          onChange={handleOAuthClientIdChange}
-          placeholder="Example: 01234567-89ab-cdef-0123-456789abcdef"
-          autoCorrect="off"
-          autoCapitalize="off"
-          autoComplete="off"
-          spellCheck={false}
-        />
-
-        <label className="options-field-label" htmlFor="oauth-proxy-url">
-          OAuth proxy URL
-        </label>
-        <input
-          id="oauth-proxy-url"
-          className="options-input"
-          type="url"
-          value={oauthProxyUrl}
-          onChange={handleOAuthProxyUrlChange}
-          placeholder="https://your-project.vercel.app/api/notion-token"
-          autoCorrect="off"
-          autoCapitalize="off"
-          autoComplete="off"
-          spellCheck={false}
-        />
-
-        <label className="options-field-label" htmlFor="oauth-redirect-uri">
-          Redirect URI for Notion
-        </label>
-        <input
-          id="oauth-redirect-uri"
-          className="options-input"
-          type="text"
-          value={oauthRedirectUri}
-          readOnly
-        />
-        {oauthConfigMessage && <p className="options-note">{oauthConfigMessage}</p>}
-      </details>
-
       <div className="options-section">
         <label className="options-label">Link saving</label>
         <p className="options-help">
@@ -422,6 +374,54 @@ export default function Options() {
           )}
         </div>
       </div>
+
+      <details className="options-details">
+        <summary className="options-summary">Advanced configuration (OAuth)</summary>
+
+        <label className="options-field-label" htmlFor="oauth-client-id">
+          OAuth Client ID (Notion)
+        </label>
+        <input
+          id="oauth-client-id"
+          className="options-input"
+          type="text"
+          value={oauthClientId}
+          onChange={handleOAuthClientIdChange}
+          placeholder="Example: 01234567-89ab-cdef-0123-456789abcdef"
+          autoCorrect="off"
+          autoCapitalize="off"
+          autoComplete="off"
+          spellCheck={false}
+        />
+
+        <label className="options-field-label" htmlFor="oauth-proxy-url">
+          OAuth proxy URL
+        </label>
+        <input
+          id="oauth-proxy-url"
+          className="options-input"
+          type="url"
+          value={oauthProxyUrl}
+          onChange={handleOAuthProxyUrlChange}
+          placeholder="https://your-project.vercel.app/api/notion-token"
+          autoCorrect="off"
+          autoCapitalize="off"
+          autoComplete="off"
+          spellCheck={false}
+        />
+
+        <label className="options-field-label" htmlFor="oauth-redirect-uri">
+          Redirect URI for Notion
+        </label>
+        <input
+          id="oauth-redirect-uri"
+          className="options-input"
+          type="text"
+          value={oauthRedirectUri}
+          readOnly
+        />
+        {oauthConfigMessage && <p className="options-note">{oauthConfigMessage}</p>}
+      </details>
     </div>
   )
 }
