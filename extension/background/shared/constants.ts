@@ -1,4 +1,4 @@
-export const NOTION_VERSION = '2025-09-03'
+export const NOTION_VERSION = '2026-03-11'
 export const NOTION_API = 'https://api.notion.com'
 
 // Context Menu
@@ -10,6 +10,7 @@ export const ROOT_MENU_BASE_TITLE = 'Save to Notion'
 // Storage Keys
 export const SELECTED_DB_CACHE_KEY_PREFIX = 'notion_selected_db_cache_'
 export const DATA_SOURCE_ORDER_KEY = 'notion_data_source_order'
+export const DATA_SOURCE_ORDER_CACHE_KEY = 'notion_data_source_order_cache'
 export const ACTIVE_DATA_SOURCE_IDS_KEY = 'notion_active_data_source_ids'
 export const ACTIVE_DATA_SOURCE_SELECTION_CONFIGURED_KEY = 'notion_active_data_source_selection_configured'
 export const TEMPLATE_ORDER_KEY = 'notion_template_order'

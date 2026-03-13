@@ -36,12 +36,22 @@ function clearContextMenu(): Promise<void> {
 
 function createMenuItem(createProperties: chrome.contextMenus.CreateProperties): Promise<void> {
   return new Promise((resolve) => {
-    chrome.contextMenus.create(createProperties, () => resolve())
+    chrome.contextMenus.create(createProperties, () => {
+      // Ignore duplicate-id errors when refreshes overlap.
+      resolve()
+    })
   })
 }
 
 function getTemplateMenuId(databaseId: string, templateId: string): string {
   return `${MENU_ID_PREFIX}${databaseId}${MENU_SEPARATOR}${templateId}`
+}
+
+function getDataSourceMenuTitle(item: CachedSelectedDb): string {
+  const name = item.name || 'Untitled'
+  if (item.icon?.type === 'emoji') return `${item.icon.emoji} ${name}`
+  if (item.icon) return `📄 ${name}`
+  return name
 }
 
 export function parseTemplateFromMenuId(
@@ -79,7 +89,7 @@ async function buildContextMenu(
       await createMenuItem({
         id: parentId,
         parentId: ROOT_MENU_ID,
-        title: cached.name || 'Untitled',
+        title: getDataSourceMenuTitle(cached),
         contexts: ['selection'],
       })
     }

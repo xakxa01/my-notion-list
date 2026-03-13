@@ -21,6 +21,11 @@ export function getTitleFromResult(result: Record<string, unknown>): string {
   return 'Untitled'
 }
 
+export function getIconFromResult(result: Record<string, unknown>): NotionIcon {
+  const raw = (result as { icon?: unknown }).icon
+  return parseNotionIcon(raw)
+}
+
 export function parseNotionIcon(raw: unknown): NotionIcon {
   if (!raw || typeof raw !== 'object') return null
   const icon = raw as Record<string, unknown>

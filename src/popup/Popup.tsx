@@ -26,12 +26,8 @@ export default function Popup() {
           state={c.auth}
           actions={c.authActions}
         />
-      ) : c.loadingSources ? (
+      ) : c.loadingSources || c.templatesLoading ? (
         <div className="loading-panel" aria-live="polite" aria-busy="true">
-          <div className="loading-row">
-            <span className="loading-spinner" aria-hidden="true" />
-            <p className="popup-hint popup-hint--centered">Loading data sources...</p>
-          </div>
           <div className="loading-skeleton" />
           <div className="loading-skeleton loading-skeleton--short" />
           <div className="loading-skeleton loading-skeleton--mid" />

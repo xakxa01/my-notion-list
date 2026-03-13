@@ -1,6 +1,10 @@
 @layer components {
   .options-shell {
-    @apply min-h-screen min-w-[360px] bg-zinc-50 p-4 font-sans text-[14px] text-zinc-900;
+    @apply min-h-screen min-w-[360px] bg-zinc-50 p-6 font-sans text-[14px] text-zinc-900;
+  }
+
+  .options-container {
+    @apply mx-auto w-full max-w-[760px];
   }
 
   .options-title {
@@ -63,8 +67,37 @@
     @apply flex cursor-pointer items-center gap-2.5;
   }
 
+  .options-ds-icon {
+    @apply flex h-6 w-6 items-center justify-center rounded-md border border-zinc-200 bg-white text-[14px];
+  }
+
+  .options-ds-icon-image {
+    @apply h-4 w-4 rounded;
+  }
+
   .options-checkbox {
     @apply m-0 h-4 w-4 cursor-pointer;
+  }
+
+  .options-skeleton-list {
+    @apply flex flex-col gap-2;
+  }
+
+  .options-skeleton-row {
+    @apply h-10 w-full rounded-lg bg-zinc-200/70;
+    animation: optionsShimmer 1.5s ease-in-out infinite;
+  }
+
+  @keyframes optionsShimmer {
+    0% {
+      opacity: 0.5;
+    }
+    50% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0.5;
+    }
   }
 
   .options-details {
@@ -107,16 +140,32 @@
     @apply flex items-center justify-between gap-2;
   }
 
+  .options-url-label {
+    @apply flex items-center gap-2;
+  }
+
+  .options-url-icon {
+    @apply h-4 w-4;
+  }
+
   .options-url-name {
     @apply text-[13px] text-zinc-800;
+  }
+
+  .options-url-pill {
+    @apply inline-flex items-center gap-1 rounded-md bg-zinc-200/80 px-2 py-1 text-[12px] text-zinc-700;
+  }
+
+  .options-url-pill--select {
+    @apply pr-1;
   }
 
   .options-select {
     @apply rounded-md border border-zinc-300 bg-white px-2 py-1 text-[12px];
   }
 
-  .options-url-value {
-    @apply text-[12px] font-medium text-zinc-600;
+  .options-select--pill {
+    @apply border-0 bg-transparent px-1 py-0 text-[12px] text-zinc-700;
   }
 
   .options-btn:focus-visible,

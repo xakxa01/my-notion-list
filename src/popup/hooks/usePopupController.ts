@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DataSourceInfo } from '../types'
 
 declare const chrome: {
@@ -28,11 +28,17 @@ export function usePopupController() {
   const [syncingNow, setSyncingNow] = useState(false)
 
   const [templatesOrder, setTemplatesOrder] = useState<string[]>([])
-  const [draggedSource, setDraggedSource] = useState<string | null>(null)
   const [draggedTemplate, setDraggedTemplate] = useState<string | null>(null)
-  const [pendingSourceOrder, setPendingSourceOrder] = useState<string[] | null>(null)
   const [pendingTemplateOrder, setPendingTemplateOrder] = useState<string[] | null>(null)
   const [showDataSourceOrder, setShowDataSourceOrder] = useState(false)
+  const templateFetchInFlight = useRef<Set<string>>(new Set())
+  const templateIconFetchInFlight = useRef<Set<string>>(new Set())
+  const [templatesLoadingIds, setTemplatesLoadingIds] = useState<Set<string>>(new Set())
+  const templateOrderCommitTimer = useRef<number | null>(null)
+  const templateDragActive = useRef(false)
+  const suppressStorageRefreshUntil = useRef(0)
+  const loadInFlight = useRef(false)
+  const lastLoadTs = useRef(0)
 
   const currentDataSource = useMemo(
     () =>
@@ -42,11 +48,20 @@ export function usePopupController() {
 
   const loadDataSources = useCallback(
     (forceRefresh = false, tokenOverride?: string | null) => {
+      const now = Date.now()
+      if (!forceRefresh) {
+        if (loadInFlight.current) return
+        if (now - lastLoadTs.current < 1000) return
+      }
+      loadInFlight.current = true
+      lastLoadTs.current = now
+
       const effectiveToken = tokenOverride ?? token
       if (!effectiveToken) {
         setDataSources([])
         setTemplatesOrder([])
         setSyncingNow(false)
+        loadInFlight.current = false
         return
       }
 
@@ -55,13 +70,40 @@ export function usePopupController() {
         setLoadingSources(false)
         setSyncingNow(false)
         setMessage('Could not load data sources. Please refresh access in Settings.')
+        loadInFlight.current = false
       }, 20000)
       chrome.runtime.sendMessage(
         { type: 'GET_ALL_DATABASE_INFOS', forceRefresh, token: effectiveToken },
         (r: unknown) => {
+          loadInFlight.current = false
           window.clearTimeout(timeoutId)
           const raw = (r as { databases?: DataSourceInfo[] })?.databases ?? []
+          if (raw.length === 0) {
+            chrome.runtime.sendMessage({ type: 'GET_DATABASES' }, (dbRes: unknown) => {
+              const fallbackRaw = (dbRes as { databases?: Array<{ id: string; name: string }> })
+                ?.databases ?? []
+              const fallback = fallbackRaw.map((db) => ({
+                id: db.id,
+                name: db.name,
+                icon: null,
+                urlPropertyKeys: [],
+                templates: [],
+              }))
+              setDataSources(fallback)
+              if (fallback.length > 0) {
+                setMessage(null)
+              }
+              setCurrentIndex((prev) => Math.min(prev, Math.max(0, fallback.length - 1)))
+              setLoadingSources(false)
+              if (forceRefresh) {
+                setSyncingNow(false)
+              }
+            })
+            return
+          }
+
           setDataSources(raw)
+          setMessage(null)
           setCurrentIndex((prev) => Math.min(prev, Math.max(0, raw.length - 1)))
           setLoadingSources(false)
           if (forceRefresh) {
@@ -106,6 +148,128 @@ export function usePopupController() {
   }, [currentDataSource?.id])
 
   useEffect(() => {
+    if (!token) {
+      templateFetchInFlight.current.clear()
+      templateIconFetchInFlight.current.clear()
+      setTemplatesLoadingIds(new Set())
+      return
+    }
+    if (!currentDataSource) return
+
+    const source = currentDataSource
+    const needsTemplates = source.templates.length === 0
+    const needsMeta = !source.icon
+    if (!needsTemplates && !needsMeta) return
+    if (templateFetchInFlight.current.has(source.id)) return
+
+    templateFetchInFlight.current.add(source.id)
+    if (needsTemplates) {
+      setTemplatesLoadingIds((prev) => {
+        const next = new Set(prev)
+        next.add(source.id)
+        return next
+      })
+    }
+    chrome.runtime.sendMessage(
+      { type: 'GET_TEMPLATES_FOR_DATA_SOURCE', dataSourceId: source.id, includeIcons: false },
+      (r: unknown) => {
+        const response = r as {
+          templates?: DataSourceInfo['templates']
+          meta?: {
+            id?: string
+            name?: string
+            icon?: DataSourceInfo['icon']
+            urlPropertyKeys?: string[]
+          } | null
+        }
+        const templates = response?.templates ?? []
+        const meta = response?.meta ?? null
+
+        const hasTemplateUpdate = templates.length > 0
+        const hasMetaUpdate = Boolean(
+          meta && (meta.name || meta.icon || meta.urlPropertyKeys?.length)
+        )
+
+        if (hasTemplateUpdate || hasMetaUpdate) {
+          setDataSources((prev) =>
+            prev.map((item) => {
+              if (item.id !== source.id) return item
+              return {
+                ...item,
+                templates: hasTemplateUpdate ? templates : item.templates,
+                name: meta?.name || item.name,
+                icon: meta?.icon ?? item.icon,
+                urlPropertyKeys: meta?.urlPropertyKeys ?? item.urlPropertyKeys,
+              }
+            })
+          )
+        }
+        templateFetchInFlight.current.delete(source.id)
+        if (needsTemplates) {
+          setTemplatesLoadingIds((prev) => {
+            const next = new Set(prev)
+            next.delete(source.id)
+            return next
+          })
+        }
+      }
+    )
+  }, [currentDataSource, token])
+
+  useEffect(() => {
+    if (!token || !currentDataSource) return
+    if (currentDataSource.templates.length === 0) return
+    const needsIcons = currentDataSource.templates.some((t) => !t.icon)
+    if (!needsIcons) return
+    if (templateIconFetchInFlight.current.has(currentDataSource.id)) return
+
+    templateIconFetchInFlight.current.add(currentDataSource.id)
+    chrome.runtime.sendMessage(
+      {
+        type: 'GET_TEMPLATES_FOR_DATA_SOURCE',
+        dataSourceId: currentDataSource.id,
+        includeIcons: true,
+      },
+      (r: unknown) => {
+        const response = r as {
+          templates?: DataSourceInfo['templates']
+          meta?: {
+            id?: string
+            name?: string
+            icon?: DataSourceInfo['icon']
+            urlPropertyKeys?: string[]
+          } | null
+        }
+        const templates = response?.templates ?? []
+        const meta = response?.meta ?? null
+        if (templates.length > 0 || meta?.icon || meta?.name) {
+          const iconMap = new Map(templates.map((t) => [t.id, t.icon]))
+          setDataSources((prev) =>
+            prev.map((item) => {
+              if (item.id !== currentDataSource.id) return item
+              return {
+                ...item,
+                templates: item.templates.map((t) => ({
+                  ...t,
+                  icon: iconMap.get(t.id) ?? t.icon,
+                })),
+                name: meta?.name || item.name,
+                icon: meta?.icon ?? item.icon,
+                urlPropertyKeys: meta?.urlPropertyKeys ?? item.urlPropertyKeys,
+              }
+            })
+          )
+        }
+        templateIconFetchInFlight.current.delete(currentDataSource.id)
+      }
+    )
+  }, [currentDataSource, token])
+
+  const templatesLoading = Boolean(
+    currentDataSource?.id && templatesLoadingIds.has(currentDataSource.id)
+  )
+
+  useEffect(() => {
     const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
       if (areaName === 'local' && changes['notion_token']) {
         chrome.runtime.sendMessage({ type: 'GET_TOKEN' }, (r: unknown) => {
@@ -115,10 +279,12 @@ export function usePopupController() {
       }
 
       if (areaName === 'sync' && changes['notion_data_source_order']) {
+        if (Date.now() < suppressStorageRefreshUntil.current) return
         loadDataSources()
       }
 
       if (areaName === 'sync' && changes['notion_active_data_source_ids']) {
+        if (Date.now() < suppressStorageRefreshUntil.current) return
         loadDataSources()
       }
     }
@@ -172,15 +338,6 @@ export function usePopupController() {
     })
   }
 
-  const persistSourceOrder = () => {
-    if (!pendingSourceOrder) return
-    chrome.runtime.sendMessage(
-      { type: 'SET_DATA_SOURCE_ORDER', order: pendingSourceOrder },
-      () => {}
-    )
-    setPendingSourceOrder(null)
-  }
-
   const handleReorderDataSources = (newOrder: string[]) => {
     setDataSources((prev) => {
       const byId = new Map(prev.map((item) => [item.id, item]))
@@ -188,7 +345,8 @@ export function usePopupController() {
         .map((id) => byId.get(id))
         .filter((item): item is DataSourceInfo => Boolean(item))
     })
-    setPendingSourceOrder(newOrder)
+    suppressStorageRefreshUntil.current = Date.now() + 2000
+    chrome.runtime.sendMessage({ type: 'SET_DATA_SOURCE_ORDER', order: newOrder }, () => {})
   }
 
   const persistTemplateOrder = () => {
@@ -198,6 +356,16 @@ export function usePopupController() {
       () => {}
     )
     setPendingTemplateOrder(null)
+  }
+
+  const schedulePersistTemplateOrder = () => {
+    if (templateOrderCommitTimer.current) {
+      window.clearTimeout(templateOrderCommitTimer.current)
+    }
+    templateOrderCommitTimer.current = window.setTimeout(() => {
+      persistTemplateOrder()
+      templateOrderCommitTimer.current = null
+    }, 350)
   }
 
   const sortedTemplates = useMemo(() => {
@@ -215,12 +383,13 @@ export function usePopupController() {
 
   const hasMultipleDataSources = Boolean(token) && dataSources.length > 1
   const hasSingleDataSource = Boolean(token) && dataSources.length === 1
-  const showSyncInTopBar = Boolean(token) && !loadingSources && hasMultipleDataSources
-  const showSourceControls = Boolean(token) && !loadingSources && hasMultipleDataSources
+  const showSyncInTopBar = Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
+  const showSourceControls = Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
 
   return {
     message,
     loadingSources,
+    templatesLoading,
     token,
     dataSources,
     hasMultipleDataSources,
@@ -254,21 +423,22 @@ export function usePopupController() {
 
     order: {
       dataSources,
-      draggedSource,
     },
     orderActions: {
-      dragStart: setDraggedSource,
-      dragEnd: () => {
-        setDraggedSource(null)
-        persistSourceOrder()
-      },
-      dragOver: (targetId: string, targetIndex: number) => {
-        if (!draggedSource || draggedSource === targetId) return
-        const draggedIndex = dataSources.findIndex((s) => s.id === draggedSource)
-        if (draggedIndex === -1) return
+      moveUp: (id: string) => {
+        const index = dataSources.findIndex((s) => s.id === id)
+        if (index <= 0) return
         const newOrder = dataSources.map((s) => s.id)
-        const [moved] = newOrder.splice(draggedIndex, 1)
-        newOrder.splice(targetIndex, 0, moved)
+        const [moved] = newOrder.splice(index, 1)
+        newOrder.splice(index - 1, 0, moved)
+        handleReorderDataSources(newOrder)
+      },
+      moveDown: (id: string) => {
+        const index = dataSources.findIndex((s) => s.id === id)
+        if (index === -1 || index >= dataSources.length - 1) return
+        const newOrder = dataSources.map((s) => s.id)
+        const [moved] = newOrder.splice(index, 1)
+        newOrder.splice(index + 1, 0, moved)
         handleReorderDataSources(newOrder)
       },
     },
@@ -282,12 +452,18 @@ export function usePopupController() {
     },
     templateActions: {
       hardSync: handleHardSync,
-      dragStart: setDraggedTemplate,
+      dragStart: (id: string) => {
+        templateDragActive.current = true
+        setDraggedTemplate(id)
+      },
       dragEnd: () => {
+        if (!templateDragActive.current) return
+        templateDragActive.current = false
         setDraggedTemplate(null)
-        persistTemplateOrder()
+        schedulePersistTemplateOrder()
       },
       dragOver: (targetId: string, targetIndex: number) => {
+        if (!templateDragActive.current) return
         if (!draggedTemplate || draggedTemplate === targetId || !currentDataSource) return
         const draggedIndex = sortedTemplates.findIndex((t) => t.id === draggedTemplate)
         if (draggedIndex === -1) return

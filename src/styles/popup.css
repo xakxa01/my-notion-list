@@ -100,28 +100,19 @@
   }
 
   .loading-panel {
-    @apply mb-3 rounded-lg border border-zinc-200 bg-zinc-100 p-3;
-  }
-
-  .loading-row {
-    @apply mb-2 flex items-center justify-center gap-2;
-  }
-
-  .loading-spinner {
-    @apply h-4 w-4 rounded-full border-2 border-zinc-300 border-t-zinc-600;
-    animation: spinner-rotate 0.9s linear infinite;
+    @apply mb-3 rounded-lg border border-zinc-200 bg-zinc-100 p-4;
   }
 
   .loading-skeleton {
-    @apply mb-2 h-8 w-full animate-pulse rounded-md border border-zinc-200 bg-white last:mb-0;
+    @apply mb-3 h-9 w-full animate-pulse rounded-lg border border-zinc-200 bg-white last:mb-0;
   }
 
   .loading-skeleton--short {
-    @apply w-3/4;
+    @apply w-2/3;
   }
 
   .loading-skeleton--mid {
-    @apply w-5/6;
+    @apply w-4/5;
   }
 
   .oauth-inline {
@@ -140,8 +131,20 @@
     @apply m-0 list-none p-0;
   }
 
-  .draggable-item {
-    @apply mb-1 cursor-grab rounded border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-700 last:mb-0 active:cursor-grabbing;
+  .order-item {
+    @apply mb-1 flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-700 last:mb-0;
+  }
+
+  .order-item-name {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .order-item-actions {
+    @apply flex items-center gap-1.5;
+  }
+
+  .order-move-btn {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .templates-header {

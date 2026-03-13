@@ -1,15 +1,57 @@
-import {
-  CACHE_TTL_MS,
-  DATA_SOURCES_LIST_CACHE_KEY,
-  SELECTED_DB_CACHE_KEY_PREFIX,
-  TEMPLATE_ORDER_KEY,
-} from '../../shared/constants'
+import { SELECTED_DB_CACHE_KEY_PREFIX, TEMPLATE_ORDER_KEY } from '../../shared/constants'
 import { normalizeDatabaseIds } from '../../shared/ids'
 import { parseNotionIcon } from '../../shared/notion-parsers'
 import type { CachedSelectedDb, NotionIcon } from '../../shared/types'
-import { getOrderedDataSourceIds } from './data-sources'
+import {
+  getOrderedDataSourceIds,
+  searchDataSources,
+  setActiveDataSourceIds,
+  setDataSourceOrder,
+} from './data-sources'
 import { notionFetch } from './notion-client'
 import type { DatabaseInfo, Template } from './types'
+
+const TEMPLATE_CACHE_TTL_MS = 2 * 60 * 1000
+const META_CACHE_TTL_MS = 2 * 60 * 1000
+const templatesCache = new Map<string, { ts: number; data: Template[]; withIcons: boolean }>()
+const metaCache = new Map<
+  string,
+  { ts: number; data: { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } }
+>()
+
+function getCachedTemplates(id: string, requireIcons: boolean): Template[] | null {
+  const cached = templatesCache.get(id)
+  if (!cached) return null
+  if (Date.now() - cached.ts > TEMPLATE_CACHE_TTL_MS) {
+    templatesCache.delete(id)
+    return null
+  }
+  if (requireIcons && !cached.withIcons) return null
+  return cached.data
+}
+
+function setCachedTemplates(id: string, data: Template[], withIcons: boolean): void {
+  templatesCache.set(id, { ts: Date.now(), data, withIcons })
+}
+
+function getCachedMeta(
+  id: string
+): { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } | null {
+  const cached = metaCache.get(id)
+  if (!cached) return null
+  if (Date.now() - cached.ts > META_CACHE_TTL_MS) {
+    metaCache.delete(id)
+    return null
+  }
+  return cached.data
+}
+
+function setCachedMeta(
+  id: string,
+  data: { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] }
+): void {
+  metaCache.set(id, { ts: Date.now(), data })
+}
 
 function extractUrlPropertyKeys(
   properties: Record<string, { type: string }> | undefined
@@ -40,7 +82,8 @@ async function getDatabaseFull(
       icon?: unknown
       properties?: Record<string, { type: string }>
       database_id?: string
-      parent?: { database_id?: string }
+      parent?: { database_id?: string; data_source_id?: string; type?: string }
+      database_parent?: { database_id?: string }
     }
 
     let titlePropertyKey = ''
@@ -56,40 +99,75 @@ async function getDatabaseFull(
     }
 
     if (!titlePropertyKey) {
-      const fallbackId = dataSource.database_id || dataSource.parent?.database_id
-      if (fallbackId) {
-        const fallbackRes = await notionFetch(token, `/v1/databases/${fallbackId}`, {
+      let fallbackId =
+        dataSource.database_id ||
+        dataSource.parent?.database_id ||
+        dataSource.database_parent?.database_id ||
+        ''
+
+      const parentDataSourceId =
+        dataSource.parent?.data_source_id ||
+        (dataSource.parent?.type === 'data_source_id' ? dataSource.parent?.data_source_id : '')
+
+      if (!fallbackId && parentDataSourceId) {
+        const parentRes = await notionFetch(token, `/v1/data_sources/${parentDataSourceId}`, {
           method: 'GET',
         })
-        if (fallbackRes.ok) {
-          const database = (await fallbackRes.json()) as {
-            title?: Array<{ plain_text?: string }>
-            icon?: unknown
-            properties: Record<string, { type: string }>
+        if (parentRes.ok) {
+          const parentDataSource = (await parentRes.json()) as {
+            database_id?: string
+            parent?: { database_id?: string }
+            database_parent?: { database_id?: string }
           }
-          let fallbackTitleKey = ''
-          const fallbackUrlKeys: string[] = []
-          for (const [key, prop] of Object.entries(database.properties ?? {})) {
-            if (prop?.type === 'title') fallbackTitleKey = key
-            if (prop?.type === 'url') fallbackUrlKeys.push(key)
-          }
-          if (fallbackTitleKey) {
-            const name = database.title
-              ? database.title
-                  .map((t) => t.plain_text ?? '')
-                  .join('')
-                  .trim() || 'Untitled'
-              : 'Untitled'
-            return {
-              dataSourceId: databaseId,
-              name,
-              icon: parseNotionIcon(database.icon),
-              titlePropertyKey: fallbackTitleKey,
-              urlPropertyKeys: fallbackUrlKeys,
-            }
+          fallbackId =
+            parentDataSource.database_id ||
+            parentDataSource.parent?.database_id ||
+            parentDataSource.database_parent?.database_id ||
+            ''
+        }
+      }
+
+      if (!fallbackId) {
+        fallbackId = databaseId
+      }
+      const fallbackRes = await notionFetch(token, `/v1/databases/${fallbackId}`, {
+        method: 'GET',
+      })
+      if (fallbackRes.ok) {
+        const database = (await fallbackRes.json()) as {
+          title?: Array<{ plain_text?: string }>
+          icon?: unknown
+          properties: Record<string, { type: string }>
+        }
+        let fallbackTitleKey = ''
+        const fallbackUrlKeys: string[] = []
+        for (const [key, prop] of Object.entries(database.properties ?? {})) {
+          if (prop?.type === 'title') fallbackTitleKey = key
+          if (prop?.type === 'url') fallbackUrlKeys.push(key)
+        }
+        if (fallbackTitleKey) {
+          const name = database.title
+            ? database.title
+                .map((t) => t.plain_text ?? '')
+                .join('')
+                .trim() || 'Untitled'
+            : 'Untitled'
+          return {
+            dataSourceId: databaseId,
+            name,
+            icon: parseNotionIcon(database.icon),
+            titlePropertyKey: fallbackTitleKey,
+            urlPropertyKeys: fallbackUrlKeys,
           }
         }
       }
+
+      console.warn('[Notion] data_source missing title property', {
+        id: databaseId,
+        fallbackId,
+        fallbackStatus: fallbackRes.status,
+        dataSourceProps: Object.keys(properties ?? {}).length,
+      })
 
       const firstPropertyKey = Object.keys(properties)[0]
       if (!firstPropertyKey) {
@@ -181,7 +259,32 @@ export async function getDataSourceUrlPropertyKeys(
   }
 }
 
-async function listTemplates(token: string, dataSourceId: string): Promise<Template[]> {
+export async function getDataSourceMeta(
+  token: string,
+  databaseId: string
+): Promise<{ id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } | null> {
+  const cached = getCachedMeta(databaseId)
+  if (cached) return cached
+  try {
+    const full = await getDatabaseFull(token, databaseId)
+    const meta = {
+      id: databaseId,
+      name: full.name,
+      icon: full.icon,
+      urlPropertyKeys: full.urlPropertyKeys,
+    }
+    setCachedMeta(databaseId, meta)
+    return meta
+  } catch {
+    return null
+  }
+}
+
+async function listTemplates(
+  token: string,
+  dataSourceId: string,
+  includeIcons: boolean
+): Promise<Template[]> {
   type RawTemplate = { id: string; name: string; icon?: NotionIcon; pageId?: string }
 
   const getPageIcon = async (pageId: string): Promise<NotionIcon> => {
@@ -196,13 +299,20 @@ async function listTemplates(token: string, dataSourceId: string): Promise<Templ
   }
 
   const enrichWithOriginalIcons = async (templates: RawTemplate[]): Promise<Template[]> => {
-    const batchSize = 4
+    const batchSize = 2
     const enriched: Template[] = []
 
     for (let i = 0; i < templates.length; i += batchSize) {
       const batch = templates.slice(i, i + batchSize)
       const batchResolved = await Promise.all(
         batch.map(async (template) => {
+          if (!includeIcons) {
+            return {
+              id: template.id,
+              name: template.name,
+              icon: template.icon || null,
+            }
+          }
           const pageId = template.pageId || template.id
           const pageIcon = await getPageIcon(pageId)
           return {
@@ -280,16 +390,54 @@ async function listTemplates(token: string, dataSourceId: string): Promise<Templ
   }
 }
 
+export async function getTemplatesForDataSource(
+  token: string,
+  dataSourceId: string,
+  includeIcons = true
+): Promise<Template[]> {
+  const cached = getCachedTemplates(dataSourceId, includeIcons)
+  if (cached) return cached
+  const templates = await listTemplates(token, dataSourceId, includeIcons)
+  setCachedTemplates(dataSourceId, templates, includeIcons)
+  return templates
+}
+
 async function fetchAndCacheSelectedDb(
   token: string,
   databaseId: string
 ): Promise<CachedSelectedDb | null> {
   try {
-    const { dataSourceId, name, icon, titlePropertyKey, urlPropertyKeys } = await getDatabaseFull(
-      token,
-      databaseId
-    )
-    const templates = await listTemplates(token, dataSourceId)
+    let dataSourceId = databaseId
+    let name = 'Untitled'
+    let icon: NotionIcon = null
+    let titlePropertyKey = ''
+    let urlPropertyKeys: string[] = []
+
+    try {
+      const full = await getDatabaseFull(token, databaseId)
+      dataSourceId = full.dataSourceId
+      name = full.name
+      icon = full.icon
+      titlePropertyKey = full.titlePropertyKey
+      urlPropertyKeys = full.urlPropertyKeys
+    } catch {
+      try {
+        const sources = await searchDataSources(token, true)
+        const match = sources.find((s) => s.id === databaseId)
+        if (match?.name) {
+          name = match.name
+        }
+      } catch {
+        // ignore fallback errors
+      }
+    }
+
+    let templates: Template[] = []
+    try {
+      templates = await getTemplatesForDataSource(token, dataSourceId, false)
+    } catch {
+      templates = []
+    }
     const uniqueTemplates = Array.from(new Map(templates.map((t) => [t.id, t])).values())
 
     const cached: CachedSelectedDb = {
@@ -301,38 +449,31 @@ async function fetchAndCacheSelectedDb(
       urlPropertyKeys,
       templates: uniqueTemplates,
     }
-
-    const cacheKey = `${SELECTED_DB_CACHE_KEY_PREFIX}${databaseId}`
-    await new Promise<void>((resolve) => {
-      chrome.storage.local.set({ [cacheKey]: JSON.stringify({ ...cached, ts: Date.now() }) }, () =>
-        resolve()
-      )
-    })
-
     return cached
-  } catch {
-    return null
-  }
-}
+  } catch (err) {
+    let fallbackName = 'Untitled'
+    try {
+      const sources = await searchDataSources(token, true)
+      fallbackName = sources.find((s) => s.id === databaseId)?.name || fallbackName
+    } catch {
+      // ignore fallback errors
+    }
 
-export async function clearNotionCaches(): Promise<void> {
-  const keysToRemove = await new Promise<string[]>((resolve) => {
-    chrome.storage.local.get(null, (items) => {
-      const allKeys = Object.keys(items ?? {})
-      resolve(
-        allKeys.filter(
-          (key) =>
-            key === DATA_SOURCES_LIST_CACHE_KEY || key.startsWith(SELECTED_DB_CACHE_KEY_PREFIX)
-        )
-      )
+    const cached: CachedSelectedDb = {
+      id: databaseId,
+      dataSourceId: databaseId,
+      name: fallbackName,
+      icon: null,
+      titlePropertyKey: '',
+      urlPropertyKeys: [],
+      templates: [],
+    }
+    console.warn('[Notion] Using fallback data source info', {
+      id: databaseId,
+      name: cached.name,
     })
-  })
-
-  if (keysToRemove.length === 0) return
-
-  await new Promise<void>((resolve) => {
-    chrome.storage.local.remove(keysToRemove, () => resolve())
-  })
+    return cached
+  }
 }
 
 export async function clearSelectedDbCaches(ids: string[]): Promise<void> {
@@ -349,36 +490,6 @@ export async function getCachedSelectedDb(
   token: string,
   databaseId: string
 ): Promise<CachedSelectedDb | null> {
-  const cacheKey = `${SELECTED_DB_CACHE_KEY_PREFIX}${databaseId}`
-  const raw = await new Promise<string | undefined>((resolve) => {
-    chrome.storage.local.get([cacheKey], (r) =>
-      resolve((r as Record<string, string | undefined>)[cacheKey])
-    )
-  })
-
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as CachedSelectedDb & { ts: number }
-      if (parsed.id === databaseId && Date.now() - parsed.ts < CACHE_TTL_MS) {
-        if (!Array.isArray(parsed.templates) || parsed.templates.length === 0) {
-          return fetchAndCacheSelectedDb(token, databaseId)
-        }
-
-        return {
-          id: parsed.id,
-          dataSourceId: parsed.dataSourceId || parsed.id,
-          name: parsed.name || 'Untitled',
-          icon: parsed.icon || null,
-          titlePropertyKey: parsed.titlePropertyKey,
-          urlPropertyKeys: parsed.urlPropertyKeys || [],
-          templates: parsed.templates,
-        }
-      }
-    } catch {
-      // ignore malformed cache
-    }
-  }
-
   return fetchAndCacheSelectedDb(token, databaseId)
 }
 
@@ -405,9 +516,47 @@ export async function getAllDatabaseInfos(
   token: string,
   forceRefresh = false
 ): Promise<DatabaseInfo[]> {
-  const orderedIds = await getOrderedDataSourceIds(token, forceRefresh)
+  let orderedIds = await getOrderedDataSourceIds(token, forceRefresh)
+  let sources = []
+
+  if (orderedIds.length === 0) {
+    sources = await searchDataSources(token, true)
+    const fallbackIds = normalizeDatabaseIds(sources.map((source) => source.id))
+    if (fallbackIds.length > 0) {
+      await setDataSourceOrder(fallbackIds)
+      await setActiveDataSourceIds(fallbackIds, false)
+      orderedIds = fallbackIds
+    }
+  }
+
   const infos = await Promise.all(orderedIds.map((id) => getDatabaseInfo(token, id, forceRefresh)))
-  return infos.filter((info): info is DatabaseInfo => Boolean(info))
+  const resolved = infos.filter((info): info is DatabaseInfo => Boolean(info))
+  if (resolved.length > 0) return resolved
+
+  if (orderedIds.length === 0) return []
+
+  if (sources.length === 0) {
+    sources = await searchDataSources(token, forceRefresh)
+  }
+  const nameMap = new Map(sources.map((source) => [source.id, source.name]))
+
+  const templatesById = await Promise.all(
+    orderedIds.map(async (id) => {
+      try {
+        return await getTemplatesForDataSource(token, id, false)
+      } catch {
+        return []
+      }
+    })
+  )
+
+  return orderedIds.map((id, index) => ({
+    id,
+    name: nameMap.get(id) || 'Untitled',
+    icon: null,
+    urlPropertyKeys: [],
+    templates: templatesById[index] || [],
+  }))
 }
 
 export function getTemplateOrder(databaseId: string): Promise<string[]> {

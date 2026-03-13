@@ -66,6 +66,7 @@ export function TemplatesPanel({ state, actions }: TemplatesPanelProps) {
               draggable
               onDragStart={() => actions.dragStart(tpl.id)}
               onDragEnd={actions.dragEnd}
+              onDrop={actions.dragEnd}
               onDragOver={(e) => {
                 e.preventDefault()
                 actions.dragOver(tpl.id, index)

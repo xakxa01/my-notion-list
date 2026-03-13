@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useReducer } from 'react'
 
 declare const chrome: {
   runtime: { sendMessage: (msg: unknown, cb: (r: unknown) => void) => void }
@@ -25,20 +25,55 @@ function truncate(value: string, max = MAX_PREVIEW_LENGTH): string {
   return `${value.slice(0, max).trim()}...`
 }
 
+type State = {
+  request: PendingLinkSaveRequest | null
+  selectedProperty: string
+  loading: boolean
+  saving: boolean
+  message: string | null
+}
+
+type Action =
+  | { type: 'LOADED'; request: PendingLinkSaveRequest | null }
+  | { type: 'SELECT_PROPERTY'; property: string }
+  | { type: 'SAVING' }
+  | { type: 'SAVE_ERROR'; message: string }
+
+const initialState: State = {
+  request: null,
+  selectedProperty: '',
+  loading: true,
+  saving: false,
+  message: null,
+}
+
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case 'LOADED':
+      return {
+        ...state,
+        loading: false,
+        request: action.request,
+        selectedProperty:
+          action.request?.defaultUrlProperty || action.request?.urlProperties?.[0] || '',
+      }
+    case 'SELECT_PROPERTY':
+      return { ...state, selectedProperty: action.property }
+    case 'SAVING':
+      return { ...state, saving: true }
+    case 'SAVE_ERROR':
+      return { ...state, saving: false, message: action.message }
+  }
+}
+
 export default function LinkPrompt() {
-  const [request, setRequest] = useState<PendingLinkSaveRequest | null>(null)
-  const [selectedProperty, setSelectedProperty] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const [state, dispatch] = useReducer(reducer, initialState)
+  const { request, selectedProperty, loading, saving, message } = state
 
   useEffect(() => {
     chrome.runtime.sendMessage({ type: 'GET_PENDING_LINK_SAVE_REQUEST' }, (r: unknown) => {
       const res = r as PendingResponse
-      const pending = res?.request ?? null
-      setRequest(pending)
-      setSelectedProperty(pending?.defaultUrlProperty || pending?.urlProperties?.[0] || '')
-      setLoading(false)
+      dispatch({ type: 'LOADED', request: res?.request ?? null })
     })
   }, [])
 
@@ -57,14 +92,13 @@ export default function LinkPrompt() {
 
   const handleConfirm = () => {
     if (!request) return
-    setSaving(true)
+    dispatch({ type: 'SAVING' })
     chrome.runtime.sendMessage(
       { type: 'CONFIRM_LINK_SAVE_REQUEST', requestId: request.id, propertyKey: selectedProperty },
       (r: unknown) => {
         const ok = Boolean((r as { ok?: boolean })?.ok)
         if (!ok) {
-          setMessage('Could not save the link. Try again.')
-          setSaving(false)
+          dispatch({ type: 'SAVE_ERROR', message: 'Could not save the link. Try again.' })
           return
         }
         closeWindow()
@@ -124,7 +158,7 @@ export default function LinkPrompt() {
             <select
               className="prompt-select"
               value={selectedProperty}
-              onChange={(e) => setSelectedProperty(e.target.value)}
+              onChange={(e) => dispatch({ type: 'SELECT_PROPERTY', property: e.target.value })}
             >
               {urlOptions.map((prop) => (
                 <option key={prop} value={prop}>

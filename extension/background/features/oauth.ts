@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { TRUSTED_OAUTH_PROXY_URLS } from '../shared/constants'
 
 type OAuthConfig = { clientId: string; proxyUrl: string }
@@ -54,24 +55,30 @@ async function exchangeOAuthCode(code: string, deps: OAuthDeps): Promise<void> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 12_000)
 
-  let res: Response
+  let res: { status: number; data?: { access_token?: string; error?: string } }
   try {
-    res = await fetch(normalizedProxyUrl, {
+    const response = await axios.request({
+      url: normalizedProxyUrl,
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
-      body: JSON.stringify({
+      timeout: 12000,
+      validateStatus: () => true,
+      data: {
         code,
         redirect_uri: redirectUri,
-      }),
+      },
     })
+    res = { status: response.status, data: response.data }
   } finally {
     clearTimeout(timeout)
   }
 
-  const data = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string }
+  const data = (res.data || {}) as { access_token?: string; error?: string }
 
-  if (!res.ok) throw new Error(data.error || 'OAuth exchange failed.')
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error(data.error || 'OAuth exchange failed.')
+  }
   if (!data.access_token) throw new Error('OAuth proxy did not return access_token.')
 
   await deps.setToken(data.access_token)

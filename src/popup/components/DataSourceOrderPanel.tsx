@@ -1,14 +1,13 @@
+import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
 import type { DataSourceInfo } from '../types'
 
 type OrderState = {
   dataSources: DataSourceInfo[]
-  draggedSource: string | null
 }
 
 type OrderActions = {
-  dragStart: (id: string) => void
-  dragEnd: () => void
-  dragOver: (targetId: string, targetIndex: number) => void
+  moveUp: (id: string) => void
+  moveDown: (id: string) => void
 }
 
 type DataSourceOrderPanelProps = {
@@ -21,19 +20,28 @@ export function DataSourceOrderPanel({ state, actions }: DataSourceOrderPanelPro
     <div className="ds-order-panel">
       <ul className="plain-list">
         {state.dataSources.map((source, index) => (
-          <li
-            key={source.id}
-            className="draggable-item"
-            draggable
-            onDragStart={() => actions.dragStart(source.id)}
-            onDragEnd={actions.dragEnd}
-            onDragOver={(e) => {
-              e.preventDefault()
-              actions.dragOver(source.id, index)
-            }}
-            style={{ opacity: state.draggedSource === source.id ? 0.5 : 1 }}
-          >
-            {source.name}
+          <li key={source.id} className="order-item">
+            <span className="order-item-name">{source.name}</span>
+            <span className="order-item-actions">
+              <button
+                type="button"
+                className="order-move-btn"
+                onClick={() => actions.moveUp(source.id)}
+                disabled={index === 0}
+                aria-label="Move up"
+              >
+                <IconChevronUp size={16} stroke={2} />
+              </button>
+              <button
+                type="button"
+                className="order-move-btn"
+                onClick={() => actions.moveDown(source.id)}
+                disabled={index === state.dataSources.length - 1}
+                aria-label="Move down"
+              >
+                <IconChevronDown size={16} stroke={2} />
+              </button>
+            </span>
           </li>
         ))}
       </ul>

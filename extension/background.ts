@@ -12,12 +12,13 @@ import {
   setToken,
 } from './background/features/auth-storage'
 import {
-  clearNotionCaches,
   clearSelectedDbCaches,
   getActiveDataSourceIds,
   getCachedSelectedDb,
+  getDataSourceMeta,
   getDataSourceUrlPropertyKeys,
   getOrderedDataSourceIds,
+  getTemplatesForDataSource,
   getTemplateOrder,
   notionFetch,
   searchDataSources,
@@ -38,15 +39,30 @@ import {
 } from './background/shared/constants'
 
 const PENDING_LINK_SAVE_KEY = 'notion_pending_link_save_request'
-
+let refreshInFlight: Promise<void> | null = null
+let refreshQueued = false
+let lastDataSourceOrderWrite: { ts: number; order: string[] } | null = null
+let dataSourceOrderWriteInFlight = false
 function refreshMenus(): Promise<void> {
-  return refreshContextMenu({
+  if (refreshInFlight) {
+    refreshQueued = true
+    return refreshInFlight
+  }
+
+  refreshInFlight = refreshContextMenu({
     getToken,
     getOrderedDataSourceIds,
     getCachedSelectedDb,
     getTemplateOrder,
     sortTemplatesByOrder,
+  }).finally(() => {
+    refreshInFlight = null
+    if (refreshQueued) {
+      refreshQueued = false
+      void refreshMenus()
+    }
   })
+  return refreshInFlight
 }
 
 type PendingLinkSaveRequest = {
@@ -134,11 +150,7 @@ chrome.runtime.onMessage.addListener(
       const nextToken = typeof msg.token === 'string' ? msg.token.trim() || null : null
       getToken()
         .then((currentToken) => {
-          const tokenChanged = currentToken !== nextToken
-          const cacheTask = tokenChanged ? clearNotionCaches() : Promise.resolve()
-          return cacheTask.then(() =>
-            Promise.all([setToken(nextToken), setAuthMethod(nextToken ? 'token' : '')])
-          )
+          return Promise.all([setToken(nextToken), setAuthMethod(nextToken ? 'token' : '')])
         })
         .then(() => refreshMenus())
         .then(() => sendResponse({ ok: true }))
@@ -148,6 +160,14 @@ chrome.runtime.onMessage.addListener(
 
     if (msg.type === 'GET_TOKEN') {
       getToken().then((t) => sendResponse({ token: t }))
+      return true
+    }
+
+    if (msg.type === 'SIGN_OUT') {
+      Promise.all([setToken(null), setAuthMethod('')])
+        .then(() => refreshMenus())
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: false }))
       return true
     }
 
@@ -181,7 +201,20 @@ chrome.runtime.onMessage.addListener(
     }
 
     if (msg.type === 'HARD_SYNC') {
-      clearNotionCaches()
+      refreshMenus()
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: false }))
+      return true
+    }
+
+    if (msg.type === 'RESET_STORAGE') {
+      Promise.all([
+        new Promise<void>((resolve) => chrome.storage.local.clear(() => resolve())),
+        new Promise<void>((resolve) => chrome.storage.sync.clear(() => resolve())),
+        chrome.storage.session
+          ? new Promise<void>((resolve) => chrome.storage.session?.clear(() => resolve()))
+          : Promise.resolve(),
+      ])
         .then(() => refreshMenus())
         .then(() => sendResponse({ ok: true }))
         .catch(() => sendResponse({ ok: false }))
@@ -327,6 +360,17 @@ chrome.runtime.onMessage.addListener(
       return true
     }
 
+    if (msg.type === 'GET_DATA_SOURCE_META' && (msg as { dataSourceId?: string }).dataSourceId) {
+      const dataSourceId = String((msg as { dataSourceId: string }).dataSourceId)
+      getToken()
+        .then((token) => {
+          if (!token) return sendResponse({ meta: null })
+          return getDataSourceMeta(token, dataSourceId).then((meta) => sendResponse({ meta }))
+        })
+        .catch(() => sendResponse({ meta: null }))
+      return true
+    }
+
     if (msg.type === 'GET_ACTIVE_DATA_SOURCE_IDS') {
       getToken()
         .then((token) => {
@@ -375,10 +419,28 @@ chrome.runtime.onMessage.addListener(
       Array.isArray((msg as { order?: unknown[] }).order)
     ) {
       const order = normalizeDatabaseIds((msg as { order: string[] }).order)
-      setDataSourceOrder(order).then(() => {
-        refreshMenus()
+      if (dataSourceOrderWriteInFlight) {
         sendResponse({ ok: true })
-      })
+        return true
+      }
+      if (
+        lastDataSourceOrderWrite &&
+        JSON.stringify(lastDataSourceOrderWrite.order) === JSON.stringify(order) &&
+        Date.now() - lastDataSourceOrderWrite.ts < 2000
+      ) {
+        sendResponse({ ok: true })
+        return true
+      }
+      dataSourceOrderWriteInFlight = true
+      setDataSourceOrder(order)
+        .then(() => {
+          lastDataSourceOrderWrite = { ts: Date.now(), order }
+          refreshMenus()
+          sendResponse({ ok: true })
+        })
+        .finally(() => {
+          dataSourceOrderWriteInFlight = false
+        })
       return true
     }
 
@@ -392,6 +454,23 @@ chrome.runtime.onMessage.addListener(
           )
         })
         .catch(() => sendResponse({ databases: [] }))
+      return true
+    }
+
+    if (
+      msg.type === 'GET_TEMPLATES_FOR_DATA_SOURCE' &&
+      (msg as { dataSourceId?: string }).dataSourceId
+    ) {
+      const dataSourceId = String((msg as { dataSourceId: string }).dataSourceId)
+      getToken()
+        .then((token) => {
+          if (!token) return sendResponse({ templates: [], meta: null })
+          return Promise.all([
+            getTemplatesForDataSource(token, dataSourceId, true),
+            getDataSourceMeta(token, dataSourceId),
+          ]).then(([templates, meta]) => sendResponse({ templates, meta }))
+        })
+        .catch(() => sendResponse({ templates: [], meta: null }))
       return true
     }
 

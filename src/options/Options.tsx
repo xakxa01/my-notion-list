@@ -1,3 +1,4 @@
+import { IconLink } from '@tabler/icons-react'
 import { useCallback, useEffect, useState } from 'react'
 
 declare const chrome: {
@@ -20,7 +21,12 @@ declare const chrome: {
 
 const LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX = 'notion_link_default_url_property_'
 
-type DbOption = { id: string; name: string }
+type NotionIcon =
+  | { type: 'emoji'; emoji: string }
+  | { type: 'file'; file: { url: string } }
+  | null
+
+type DbOption = { id: string; name: string; icon?: NotionIcon }
 type LinkSaveMode = 'auto' | 'ask' | 'off'
 type UrlPropertyInfo = { id: string; name: string; urlProperties: string[] }
 
@@ -32,13 +38,17 @@ export default function Options() {
   const [urlPropertyDefaults, setUrlPropertyDefaults] = useState<Record<string, string>>({})
   const [activeIds, setActiveIds] = useState<string[]>([])
   const [loadingDbs, setLoadingDbs] = useState(false)
+  const [loadingLinkSettings, setLoadingLinkSettings] = useState(false)
   const [dbLoadMessage, setDbLoadMessage] = useState<string | null>(null)
   const [savingAccess, setSavingAccess] = useState(false)
   const [reconnectLoading, setReconnectLoading] = useState(false)
-const [reconnectMessage, setReconnectMessage] = useState<string | null>(null)
-const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
+  const [reconnectMessage, setReconnectMessage] = useState<string | null>(null)
+  const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
+  const [resettingStorage, setResettingStorage] = useState(false)
+  const [storageMessage, setStorageMessage] = useState<string | null>(null)
 
   const loadLinkSettings = useCallback(() => {
+    setLoadingLinkSettings(true)
     chrome.runtime.sendMessage({ type: 'GET_LINK_SAVE_SETTINGS' }, (r: unknown) => {
       const mode = String((r as { mode?: string }).mode || 'auto')
       setLinkSaveMode(mode === 'ask' || mode === 'off' ? (mode as LinkSaveMode) : 'auto')
@@ -57,6 +67,7 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
       )
       if (storageKeys.length === 0) {
         setUrlPropertyDefaults({})
+        setLoadingLinkSettings(false)
         return
       }
       chrome.storage.sync.get(storageKeys, (res) => {
@@ -77,6 +88,7 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
           }
         })
         setUrlPropertyDefaults(defaults)
+        setLoadingLinkSettings(false)
       })
     })
   }, [])
@@ -98,6 +110,21 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
       setDbLoadMessage(
         list.length === 0 ? 'No accessible data sources were found for this account/token.' : null
       )
+      list.forEach((db) => {
+        if (db.icon) return
+        chrome.runtime.sendMessage({ type: 'GET_DATA_SOURCE_META', dataSourceId: db.id }, (metaR) => {
+          const meta = (metaR as { meta?: DbOption | null })?.meta ?? null
+          if (meta?.icon || meta?.name) {
+            setDatabases((prev) =>
+              prev.map((item) =>
+                item.id === db.id
+                  ? { ...item, name: meta.name || item.name, icon: meta.icon ?? item.icon }
+                  : item
+                )
+            )
+          }
+        })
+      })
       loadLinkSettings()
     })
   }, [loadLinkSettings])
@@ -148,6 +175,26 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
     })
   }
 
+  const handleResetStorage = () => {
+    if (
+      !window.confirm(
+        'This will clear all extension data and sign you out. Do you want to continue?'
+      )
+    ) {
+      return
+    }
+    setResettingStorage(true)
+    setStorageMessage(null)
+    chrome.runtime.sendMessage({ type: 'RESET_STORAGE' }, (r: unknown) => {
+      setResettingStorage(false)
+      if ((r as { ok?: boolean })?.ok) {
+        setStorageMessage('Storage reset. Please sign in again.')
+      } else {
+        setStorageMessage('Could not reset storage.')
+      }
+    })
+  }
+
   const handleLinkSaveModeChange = (mode: LinkSaveMode) => {
     setLinkSaveMode(mode)
     chrome.runtime.sendMessage({ type: 'SET_LINK_SAVE_SETTINGS', mode }, () => {})
@@ -163,10 +210,11 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
 
   return (
     <div className="options-shell">
-      <h1 className="options-title">Settings - My Notion List</h1>
+      <div className="options-container">
+        <h1 className="options-title">Settings - My Notion List</h1>
 
-      <div className="options-section">
-        <label className="options-label">Data source access</label>
+        <div className="options-section">
+        <div className="options-label">Data source access</div>
         <p className="options-help">
           Enable or disable which accessible data sources should be used in the extension.
         </p>
@@ -194,16 +242,34 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
             >
               {reconnectLoading ? 'Opening Notion...' : 'Reconnect Notion access'}
             </button>
+            <button
+              type="button"
+              className="options-btn"
+              onClick={handleResetStorage}
+              disabled={resettingStorage || loadingDbs}
+            >
+              {resettingStorage ? 'Resetting...' : 'Reset storage'}
+            </button>
             {savingAccess && <span className="options-inline-note">Saving...</span>}
           </div>
 
-          {(loadingDbs || dbLoadMessage || reconnectMessage) && (
+          {(loadingDbs || dbLoadMessage || reconnectMessage || storageMessage) && (
             <p className="options-note">
-              {loadingDbs ? 'Checking access...' : reconnectMessage || dbLoadMessage}
+              {loadingDbs
+                ? 'Checking access...'
+                : storageMessage || reconnectMessage || dbLoadMessage}
             </p>
           )}
 
-          {databases.length > 0 && (
+          {loadingDbs && (
+            <div className="options-skeleton-list" aria-hidden="true">
+              <div className="options-skeleton-row" />
+              <div className="options-skeleton-row" />
+              <div className="options-skeleton-row" />
+            </div>
+          )}
+
+          {!loadingDbs && databases.length > 0 && (
             <ul className="options-list">
               {databases.map((db) => (
                 <li key={db.id} className="options-list-item">
@@ -215,6 +281,15 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
                       disabled={savingAccess}
                       className="options-checkbox"
                     />
+                    <span className="options-ds-icon">
+                      {db.icon?.type === 'emoji' ? (
+                        <span>{db.icon.emoji}</span>
+                      ) : db.icon?.type === 'file' ? (
+                        <img src={db.icon.file.url} alt="" className="options-ds-icon-image" />
+                      ) : (
+                        <span>📄</span>
+                      )}
+                    </span>
                     <span>{db.name}</span>
                   </label>
                 </li>
@@ -224,8 +299,8 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
         </div>
       </div>
 
-      <div className="options-section">
-        <label className="options-label">Link saving</label>
+        <div className="options-section">
+        <div className="options-label">Link saving</div>
         <p className="options-help">
           Choose if the extension should add the current page URL to a URL property.
         </p>
@@ -260,47 +335,65 @@ const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
           {linkSaveMode !== 'off' && (
             <div className="options-subsection">
               <div className="options-subtitle">Default URL property (per data source)</div>
-              {urlPropertySources.filter((item) => item.urlProperties.length > 0).length === 0 ? (
+              {loadingLinkSettings && (
+                <div className="options-skeleton-list" aria-hidden="true">
+                  <div className="options-skeleton-row" />
+                  <div className="options-skeleton-row" />
+                </div>
+              )}
+
+              {!loadingLinkSettings &&
+              urlPropertySources.filter((item) => item.urlProperties.length > 0).length === 0 ? (
                 <p className="options-note">No URL properties detected yet.</p>
               ) : (
-                <ul className="options-list">
-                  {urlPropertySources
-                    .filter((item) => item.urlProperties.length > 0)
-                    .map((item) => {
-                      const defaultValue =
-                        urlPropertyDefaults[item.id] || item.urlProperties[0] || ''
-                      return (
-                        <li key={item.id} className="options-list-item">
-                          <div className="options-url-row">
-                            <span className="options-url-name">{item.name}</span>
-                            {item.urlProperties.length > 1 ? (
-                              <select
-                                className="options-select"
-                                value={defaultValue}
-                                onChange={(e) =>
-                                  handleDefaultUrlPropertyChange(item.id, e.target.value)
-                                }
-                              >
-                                {item.urlProperties.map((prop) => (
-                                  <option key={prop} value={prop}>
-                                    {prop}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="options-url-value">{defaultValue}</span>
-                            )}
-                          </div>
-                        </li>
-                      )
-                    })}
-                </ul>
+                !loadingLinkSettings && (
+                  <ul className="options-list">
+                    {urlPropertySources
+                      .filter((item) => item.urlProperties.length > 0)
+                      .map((item) => {
+                        const defaultValue =
+                          urlPropertyDefaults[item.id] || item.urlProperties[0] || ''
+                        return (
+                          <li key={item.id} className="options-list-item">
+                            <div className="options-url-row">
+                              <div className="options-url-label">
+                                <span className="options-url-name">{item.name}</span>
+                              </div>
+                              {item.urlProperties.length > 1 ? (
+                                <label className="options-url-pill options-url-pill--select">
+                                  <IconLink size={14} stroke={2} className="options-url-icon" />
+                                  <select
+                                    className="options-select options-select--pill"
+                                    value={defaultValue}
+                                    onChange={(e) =>
+                                      handleDefaultUrlPropertyChange(item.id, e.target.value)
+                                    }
+                                  >
+                                    {item.urlProperties.map((prop) => (
+                                      <option key={prop} value={prop}>
+                                        {prop}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              ) : (
+                                <span className="options-url-pill">
+                                  <IconLink size={14} stroke={2} className="options-url-icon" />
+                                  <span>{defaultValue}</span>
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                  </ul>
+                )
               )}
             </div>
           )}
         </div>
+        </div>
       </div>
-
     </div>
   )
 }

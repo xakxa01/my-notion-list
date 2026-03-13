@@ -7,11 +7,12 @@ export {
   setDataSourceOrder,
 } from './notion-data/data-sources'
 export {
-  clearNotionCaches,
   clearSelectedDbCaches,
   getAllDatabaseInfos,
   getCachedSelectedDb,
+  getDataSourceMeta,
   getDataSourceUrlPropertyKeys,
+  getTemplatesForDataSource,
   getTemplateOrder,
   setTemplateOrder,
   sortTemplatesByOrder,
