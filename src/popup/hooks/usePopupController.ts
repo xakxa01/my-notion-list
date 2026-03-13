@@ -17,15 +17,8 @@ declare const chrome: {
 
 export type PopupController = ReturnType<typeof usePopupController>
 
-function isLikelyNotionInternalToken(token: string): boolean {
-  return /^(ntn_|secret_)[A-Za-z0-9_-]+$/.test(token)
-}
-
 export function usePopupController() {
   const [token, setTokenState] = useState<string | null>(null)
-  const [inputToken, setInputToken] = useState('')
-  const [showToken, setShowToken] = useState(false)
-  const [saving, setSaving] = useState(false)
   const [oauthLoading, setOauthLoading] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -58,9 +51,15 @@ export function usePopupController() {
       }
 
       setLoadingSources(true)
+      const timeoutId = window.setTimeout(() => {
+        setLoadingSources(false)
+        setSyncingNow(false)
+        setMessage('Could not load data sources. Please refresh access in Settings.')
+      }, 20000)
       chrome.runtime.sendMessage(
         { type: 'GET_ALL_DATABASE_INFOS', forceRefresh, token: effectiveToken },
         (r: unknown) => {
+          window.clearTimeout(timeoutId)
           const raw = (r as { databases?: DataSourceInfo[] })?.databases ?? []
           setDataSources(raw)
           setCurrentIndex((prev) => Math.min(prev, Math.max(0, raw.length - 1)))
@@ -112,10 +111,6 @@ export function usePopupController() {
         chrome.runtime.sendMessage({ type: 'GET_TOKEN' }, (r: unknown) => {
           const t = (r as { token?: string | null })?.token ?? null
           setTokenState(t)
-          if (!t) {
-            setInputToken('')
-            setShowToken(false)
-          }
         })
       }
 
@@ -132,41 +127,12 @@ export function usePopupController() {
     return () => chrome.storage.onChanged?.removeListener(listener)
   }, [loadDataSources])
 
-  const handleSaveToken = () => {
-    const value = inputToken.trim()
-    if (value && !isLikelyNotionInternalToken(value)) {
-      setMessage('Invalid token format. Expected an internal token like ntn_...')
-      return
-    }
-
-    setSaving(true)
-    setMessage(null)
-
-    chrome.runtime.sendMessage({ type: 'SET_TOKEN', token: value || null }, (r: unknown) => {
-      setSaving(false)
-      const res = r as { ok?: boolean }
-      if (res?.ok) {
-        setTokenState(value || null)
-        setInputToken('')
-        setShowToken(false)
-        setMessage(value ? 'Token connected.' : 'Signed out.')
-        setTimeout(() => loadDataSources(true, value || null), 200)
-      } else {
-        setMessage('Error while saving token.')
-      }
-    })
-  }
-
   const handleDisconnect = () => {
-    setSaving(true)
     setMessage(null)
 
-    chrome.runtime.sendMessage({ type: 'SET_TOKEN', token: null }, (r: unknown) => {
-      setSaving(false)
+    chrome.runtime.sendMessage({ type: 'SIGN_OUT' }, (r: unknown) => {
       if ((r as { ok?: boolean })?.ok) {
         setTokenState(null)
-        setInputToken('')
-        setShowToken(false)
         setMessage('Signed out.')
       }
     })
@@ -183,8 +149,6 @@ export function usePopupController() {
         chrome.runtime.sendMessage({ type: 'GET_TOKEN' }, (tokenRes: unknown) => {
           const t = (tokenRes as { token?: string | null })?.token ?? null
           setTokenState(t)
-          setInputToken('')
-          setShowToken(false)
           setTimeout(() => loadDataSources(true, t), 200)
         })
       } else {
@@ -266,7 +230,6 @@ export function usePopupController() {
 
     topBar: {
       token,
-      saving,
       hasMultipleDataSources,
       showSyncInTopBar,
       showSourceControls,
@@ -283,15 +246,9 @@ export function usePopupController() {
     },
 
     auth: {
-      inputToken,
-      showToken,
-      saving,
       oauthLoading,
     },
     authActions: {
-      setInputToken,
-      toggleTokenVisibility: () => setShowToken((v) => !v),
-      saveToken: handleSaveToken,
       oauthLogin: handleOAuthLogin,
     },
 

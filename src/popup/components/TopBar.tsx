@@ -9,7 +9,6 @@ import appLogo from '../../assets/app-logo.svg'
 
 type TopBarState = {
   token: string | null
-  saving: boolean
   hasMultipleDataSources: boolean
   showSyncInTopBar: boolean
   showSourceControls: boolean
@@ -55,7 +54,6 @@ export function TopBar({ state, actions }: TopBarProps) {
               type="button"
               className="topbar-action-btn"
               onClick={actions.disconnect}
-              disabled={state.saving}
               title="Sign out"
               aria-label="Sign out"
             >

@@ -115,6 +115,10 @@
     @apply rounded-md border border-zinc-300 bg-white px-2 py-1 text-[12px];
   }
 
+  .options-url-value {
+    @apply text-[12px] font-medium text-zinc-600;
+  }
+
   .options-btn:focus-visible,
   .options-checkbox:focus-visible,
   .options-summary:focus-visible,

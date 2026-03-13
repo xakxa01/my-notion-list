@@ -18,39 +18,13 @@ declare const chrome: {
   }
 }
 
-const OAUTH_CLIENT_ID_KEY = 'notion_oauth_client_id'
-const OAUTH_PROXY_URL_KEY = 'notion_oauth_proxy_url'
-const DEFAULT_OAUTH_CLIENT_ID = '305d872b-594c-805b-bbc6-0037cc398635'
-const DEFAULT_OAUTH_PROXY_URL = 'https://my-notion-list.vercel.app/api/notion-token'
-const TRUSTED_OAUTH_PROXY_URLS = [
-  DEFAULT_OAUTH_PROXY_URL,
-  'http://localhost:3000/api/notion-token',
-  'http://localhost:5173/api/notion-token',
-]
 const LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX = 'notion_link_default_url_property_'
 
 type DbOption = { id: string; name: string }
-type AuthMethod = 'token' | 'oauth' | ''
 type LinkSaveMode = 'auto' | 'ask' | 'off'
 type UrlPropertyInfo = { id: string; name: string; urlProperties: string[] }
 
-function isValidUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())
-}
-
-function normalizeUrl(raw: string): string | null {
-  try {
-    const url = new URL(raw.trim())
-    if (!/^https?:$/i.test(url.protocol)) return null
-    if (url.protocol === 'http:' && url.hostname !== 'localhost') return null
-    url.search = ''
-    url.hash = ''
-    if (url.pathname.endsWith('/')) url.pathname = url.pathname.slice(0, -1)
-    return url.toString()
-  } catch {
-    return null
-  }
-}
+// OAuth configuration is now managed internally (no manual inputs).
 
 export default function Options() {
   const [databases, setDatabases] = useState<DbOption[]>([])
@@ -61,13 +35,8 @@ export default function Options() {
   const [dbLoadMessage, setDbLoadMessage] = useState<string | null>(null)
   const [savingAccess, setSavingAccess] = useState(false)
   const [reconnectLoading, setReconnectLoading] = useState(false)
-  const [reconnectMessage, setReconnectMessage] = useState<string | null>(null)
-  const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
-  const [authMethod, setAuthMethod] = useState<AuthMethod>('')
-  const [oauthClientId, setOauthClientId] = useState('')
-  const [oauthProxyUrl, setOauthProxyUrl] = useState('')
-  const [oauthRedirectUri, setOauthRedirectUri] = useState('')
-  const [oauthConfigMessage, setOauthConfigMessage] = useState<string | null>(null)
+const [reconnectMessage, setReconnectMessage] = useState<string | null>(null)
+const [linkSaveMode, setLinkSaveMode] = useState<LinkSaveMode>('auto')
 
   const loadLinkSettings = useCallback(() => {
     chrome.runtime.sendMessage({ type: 'GET_LINK_SAVE_SETTINGS' }, (r: unknown) => {
@@ -95,7 +64,17 @@ export default function Options() {
         list.forEach((item) => {
           const key = `${LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX}${item.id}`
           const value = String(res[key] || '').trim()
-          if (value) defaults[item.id] = value
+          if (value) {
+            defaults[item.id] = value
+            return
+          }
+          if (item.urlProperties.length === 1) {
+            defaults[item.id] = item.urlProperties[0]
+            chrome.runtime.sendMessage(
+              { type: 'SET_DEFAULT_URL_PROPERTY', databaseId: item.id, propertyKey: item.urlProperties[0] },
+              () => {}
+            )
+          }
         })
         setUrlPropertyDefaults(defaults)
       })
@@ -124,19 +103,6 @@ export default function Options() {
   }, [loadLinkSettings])
 
   useEffect(() => {
-    chrome.storage.sync.get([OAUTH_CLIENT_ID_KEY, OAUTH_PROXY_URL_KEY], (r) => {
-      setOauthClientId(String(r[OAUTH_CLIENT_ID_KEY] || DEFAULT_OAUTH_CLIENT_ID))
-      setOauthProxyUrl(String(r[OAUTH_PROXY_URL_KEY] || DEFAULT_OAUTH_PROXY_URL))
-    })
-
-    chrome.runtime.sendMessage({ type: 'GET_OAUTH_REDIRECT_URI' }, (r: unknown) => {
-      const redirectUri = (r as { redirectUri?: string })?.redirectUri || ''
-      setOauthRedirectUri(redirectUri)
-    })
-    chrome.runtime.sendMessage({ type: 'GET_AUTH_METHOD' }, (r: unknown) => {
-      const method = String((r as { method?: string })?.method || '')
-      setAuthMethod(method === 'token' || method === 'oauth' ? (method as AuthMethod) : '')
-    })
     loadDataSources()
 
     const handleStorageChanged = (
@@ -150,49 +116,10 @@ export default function Options() {
           window.close()
         }
       }
-      if (changes['notion_auth_method']) {
-        const nextMethod = String(changes['notion_auth_method'].newValue || '')
-        setAuthMethod(
-          nextMethod === 'token' || nextMethod === 'oauth' ? (nextMethod as AuthMethod) : ''
-        )
-      }
     }
     chrome.storage.onChanged?.addListener(handleStorageChanged)
     return () => chrome.storage.onChanged?.removeListener(handleStorageChanged)
   }, [loadDataSources])
-
-  const handleOAuthClientIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setOauthClientId(value)
-    const normalized = value.trim()
-    if (!isValidUuid(normalized)) {
-      setOauthConfigMessage('OAuth Client ID must be a valid UUID.')
-      return
-    }
-    setOauthConfigMessage(null)
-    chrome.storage.sync.set({ [OAUTH_CLIENT_ID_KEY]: normalized })
-  }
-
-  const handleOAuthProxyUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setOauthProxyUrl(value)
-    const normalized = normalizeUrl(value)
-    if (!normalized) {
-      setOauthConfigMessage('OAuth proxy URL is invalid.')
-      return
-    }
-    const trusted = new Set(
-      TRUSTED_OAUTH_PROXY_URLS.map((url) => normalizeUrl(url)).filter(
-        (url): url is string => Boolean(url)
-      )
-    )
-    if (!trusted.has(normalized)) {
-      setOauthConfigMessage('OAuth proxy URL must be an approved endpoint.')
-      return
-    }
-    setOauthConfigMessage(null)
-    chrome.storage.sync.set({ [OAUTH_PROXY_URL_KEY]: normalized })
-  }
 
   const handleToggleDataSource = (id: string, checked: boolean) => {
     const currentSet = new Set(activeIds)
@@ -263,12 +190,7 @@ export default function Options() {
               type="button"
               className="options-btn"
               onClick={handleReconnectNotionAccess}
-              disabled={loadingDbs || savingAccess || reconnectLoading || authMethod === 'token'}
-              title={
-                authMethod === 'token'
-                  ? 'Available only when signed in with Notion OAuth.'
-                  : undefined
-              }
+              disabled={loadingDbs || savingAccess || reconnectLoading}
             >
               {reconnectLoading ? 'Opening Notion...' : 'Reconnect Notion access'}
             </button>
@@ -351,19 +273,23 @@ export default function Options() {
                         <li key={item.id} className="options-list-item">
                           <div className="options-url-row">
                             <span className="options-url-name">{item.name}</span>
-                            <select
-                              className="options-select"
-                              value={defaultValue}
-                              onChange={(e) =>
-                                handleDefaultUrlPropertyChange(item.id, e.target.value)
-                              }
-                            >
-                              {item.urlProperties.map((prop) => (
-                                <option key={prop} value={prop}>
-                                  {prop}
-                                </option>
-                              ))}
-                            </select>
+                            {item.urlProperties.length > 1 ? (
+                              <select
+                                className="options-select"
+                                value={defaultValue}
+                                onChange={(e) =>
+                                  handleDefaultUrlPropertyChange(item.id, e.target.value)
+                                }
+                              >
+                                {item.urlProperties.map((prop) => (
+                                  <option key={prop} value={prop}>
+                                    {prop}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="options-url-value">{defaultValue}</span>
+                            )}
                           </div>
                         </li>
                       )
@@ -375,53 +301,6 @@ export default function Options() {
         </div>
       </div>
 
-      <details className="options-details">
-        <summary className="options-summary">Advanced configuration (OAuth)</summary>
-
-        <label className="options-field-label" htmlFor="oauth-client-id">
-          OAuth Client ID (Notion)
-        </label>
-        <input
-          id="oauth-client-id"
-          className="options-input"
-          type="text"
-          value={oauthClientId}
-          onChange={handleOAuthClientIdChange}
-          placeholder="Example: 01234567-89ab-cdef-0123-456789abcdef"
-          autoCorrect="off"
-          autoCapitalize="off"
-          autoComplete="off"
-          spellCheck={false}
-        />
-
-        <label className="options-field-label" htmlFor="oauth-proxy-url">
-          OAuth proxy URL
-        </label>
-        <input
-          id="oauth-proxy-url"
-          className="options-input"
-          type="url"
-          value={oauthProxyUrl}
-          onChange={handleOAuthProxyUrlChange}
-          placeholder="https://your-project.vercel.app/api/notion-token"
-          autoCorrect="off"
-          autoCapitalize="off"
-          autoComplete="off"
-          spellCheck={false}
-        />
-
-        <label className="options-field-label" htmlFor="oauth-redirect-uri">
-          Redirect URI for Notion
-        </label>
-        <input
-          id="oauth-redirect-uri"
-          className="options-input"
-          type="text"
-          value={oauthRedirectUri}
-          readOnly
-        />
-        {oauthConfigMessage && <p className="options-note">{oauthConfigMessage}</p>}
-      </details>
     </div>
   )
 }

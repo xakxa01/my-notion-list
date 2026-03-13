@@ -4,9 +4,6 @@ import { TemplatesPanel } from './components/TemplatesPanel'
 import { TopBar } from './components/TopBar'
 import { usePopupController } from './hooks/usePopupController'
 
-const INTERNAL_TOKEN_HELP_URL =
-  'https://www.notion.com/help/create-integrations-with-the-notion-api'
-
 export default function Popup() {
   const c = usePopupController()
 
@@ -27,21 +24,21 @@ export default function Popup() {
       {!c.token ? (
         <AuthPanel
           state={c.auth}
-          actions={{
-            ...c.authActions,
-            openHelp: () => window.open(INTERNAL_TOKEN_HELP_URL, '_blank', 'noopener,noreferrer'),
-          }}
+          actions={c.authActions}
         />
       ) : c.loadingSources ? (
         <div className="loading-panel" aria-live="polite" aria-busy="true">
-          <p className="popup-hint popup-hint--centered">Loading data sources...</p>
+          <div className="loading-row">
+            <span className="loading-spinner" aria-hidden="true" />
+            <p className="popup-hint popup-hint--centered">Loading data sources...</p>
+          </div>
           <div className="loading-skeleton" />
           <div className="loading-skeleton loading-skeleton--short" />
           <div className="loading-skeleton loading-skeleton--mid" />
         </div>
       ) : c.dataSources.length === 0 ? (
         <p className="popup-hint">
-          No accessible data sources found for this account/token. Open Settings and refresh access.
+          No accessible data sources found for this account. Open Settings and refresh access.
         </p>
       ) : (
         <div className="popup-card">
