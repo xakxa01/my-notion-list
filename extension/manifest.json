@@ -6,9 +6,11 @@
   "permissions": [
     "contextMenus",
     "storage",
-    "identity"
+    "identity",
+    "scripting"
   ],
   "host_permissions": [
+    "<all_urls>",
     "https://api.notion.com/*",
     "https://my-notion-list.vercel.app/*"
   ],
@@ -32,5 +34,12 @@
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["link-prompt-content.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }

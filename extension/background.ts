@@ -81,16 +81,22 @@ async function openLinkPrompt(request: PendingLinkSaveRequest): Promise<void> {
     chrome.storage.session.set({ [PENDING_LINK_SAVE_KEY]: request }, () => resolve())
   })
 
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  if (!tab?.id) return
+
   await new Promise<void>((resolve) => {
-    chrome.windows.create(
-      {
-        url: chrome.runtime.getURL('link-prompt.html'),
-        type: 'popup',
-        width: 420,
-        height: 520,
-      },
-      () => resolve()
-    )
+    chrome.tabs.sendMessage(tab.id, { type: 'SHOW_LINK_PROMPT' }, () => {
+      if (!chrome.runtime.lastError) {
+        resolve()
+        return
+      }
+      chrome.scripting
+        .executeScript({ target: { tabId: tab.id }, files: ['link-prompt-content.js'] })
+        .then(() => {
+          chrome.tabs.sendMessage(tab.id, { type: 'SHOW_LINK_PROMPT' }, () => resolve())
+        })
+        .catch(() => resolve())
+    })
   })
 }
 
