@@ -41,6 +41,7 @@
         padding: 16px;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         color: #0f0f0f;
+        pointer-events: auto;
       }
       .notion-link-card {
         width: 360px;
@@ -64,6 +65,7 @@
       }
       .notion-link-block {
         margin-bottom: 12px;
+        text-align: center;
       }
       .notion-link-label {
         display: block;
@@ -83,12 +85,14 @@
       }
       .notion-link-input {
         width: 100%;
+        max-width: 240px;
         border: 1px solid #e4e4e7;
         background: #f4f4f5;
         border-radius: 10px;
         padding: 8px 10px;
         font-size: 13px;
         color: #27272a;
+        margin: 0 auto;
       }
       .notion-link-input:focus-visible {
         outline: none;
@@ -123,12 +127,22 @@
       .notion-link-actions {
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: space-between;
         gap: 8px;
         margin-top: 16px;
       }
-      .notion-link-actions select {
-        width: 180px;
+      .notion-link-actions-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .notion-link-actions-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .notion-link-actions-right select {
+        min-width: 180px;
       }
       .notion-link-primary {
         border: 1px solid #2b2b2f;
@@ -211,7 +225,7 @@
     selectionLabel.textContent = 'Selected text'
     const selectionInput = document.createElement('textarea')
     selectionInput.className = 'notion-link-input'
-    selectionInput.rows = 2
+    selectionInput.rows = 1
     selectionInput.value = request.selectionText || ''
     selectionInput.addEventListener('input', () => {
       request.selectionText = selectionInput.value
@@ -261,35 +275,12 @@
 
     const actions = document.createElement('div')
     actions.className = 'notion-link-actions'
-    if (inlineSelect) actions.appendChild(inlineSelect)
-    if (urlProperties.length === 1) {
-      const inlineLabel = document.createElement('div')
-      inlineLabel.className = 'notion-link-url-inline'
-      inlineLabel.innerHTML = `
-        <img src="${chrome.runtime.getURL('icons/icon-link.svg')}" alt="" />
-        <span class="notion-link-url-label">${urlProperties[0]}</span>
-      `
-      actions.appendChild(inlineLabel)
-    }
-    const saveButton = document.createElement('button')
-    saveButton.className = 'notion-link-primary'
-    saveButton.textContent = 'Save with link'
-    saveButton.addEventListener('click', () => {
-      saveButton.disabled = true
-      saveButton.textContent = 'Saving...'
-      chrome.runtime.sendMessage(
-        { type: 'CONFIRM_LINK_SAVE_REQUEST', requestId: request.id, propertyKey: selectedProperty },
-        (response) => {
-          if (!response || !response.ok) {
-            saveButton.disabled = false
-            saveButton.textContent = 'Save with link'
-            return
-          }
-          close(false)
-        }
-      )
-    })
-    actions.appendChild(saveButton)
+    const actions = document.createElement('div')
+    actions.className = 'notion-link-actions'
+
+    const leftGroup = document.createElement('div')
+    leftGroup.className = 'notion-link-actions-left'
+
     const saveWithoutLink = document.createElement('button')
     saveWithoutLink.className = 'notion-link-secondary'
     saveWithoutLink.textContent = 'Save without link'
@@ -308,7 +299,44 @@
         }
       )
     })
-    actions.appendChild(saveWithoutLink)
+
+    const saveButton = document.createElement('button')
+    saveButton.className = 'notion-link-primary'
+    saveButton.textContent = 'Save with link'
+    saveButton.addEventListener('click', () => {
+      saveButton.disabled = true
+      saveButton.textContent = 'Saving...'
+      chrome.runtime.sendMessage(
+        { type: 'CONFIRM_LINK_SAVE_REQUEST', requestId: request.id, propertyKey: selectedProperty },
+        (response) => {
+          if (!response || !response.ok) {
+            saveButton.disabled = false
+            saveButton.textContent = 'Save with link'
+            return
+          }
+          close(false)
+        }
+      )
+    })
+
+    leftGroup.appendChild(saveWithoutLink)
+    leftGroup.appendChild(saveButton)
+
+    const rightGroup = document.createElement('div')
+    rightGroup.className = 'notion-link-actions-right'
+    if (inlineSelect) rightGroup.appendChild(inlineSelect)
+    if (urlProperties.length === 1) {
+      const inlineLabel = document.createElement('div')
+      inlineLabel.className = 'notion-link-url-inline'
+      inlineLabel.innerHTML = `
+        <img src="${chrome.runtime.getURL('icons/icon-link.svg')}" alt="" />
+        <span class="notion-link-url-label">${urlProperties[0]}</span>
+      `
+      rightGroup.appendChild(inlineLabel)
+    }
+
+    actions.appendChild(leftGroup)
+    actions.appendChild(rightGroup)
     card.appendChild(actions)
 
     overlay.appendChild(card)
