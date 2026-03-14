@@ -48,6 +48,14 @@ export function usePopupController() {
 
   const loadDataSources = useCallback(
     (forceRefresh = false, tokenOverride?: string | null) => {
+      const effectiveToken = tokenOverride ?? token
+      if (!effectiveToken) {
+        setDataSources([])
+        setTemplatesOrder([])
+        setSyncingNow(false)
+        return
+      }
+
       const now = Date.now()
       if (!forceRefresh) {
         if (loadInFlight.current) return
@@ -55,15 +63,6 @@ export function usePopupController() {
       }
       loadInFlight.current = true
       lastLoadTs.current = now
-
-      const effectiveToken = tokenOverride ?? token
-      if (!effectiveToken) {
-        setDataSources([])
-        setTemplatesOrder([])
-        setSyncingNow(false)
-        loadInFlight.current = false
-        return
-      }
 
       setLoadingSources(true)
       const timeoutId = window.setTimeout(() => {
