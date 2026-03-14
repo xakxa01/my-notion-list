@@ -223,9 +223,9 @@
     const selectionLabel = document.createElement('span')
     selectionLabel.className = 'notion-link-label'
     selectionLabel.textContent = 'Selected text'
-    const selectionInput = document.createElement('textarea')
+    const selectionInput = document.createElement('input')
     selectionInput.className = 'notion-link-input'
-    selectionInput.rows = 1
+    selectionInput.type = 'text'
     selectionInput.value = request.selectionText || ''
     selectionInput.addEventListener('input', () => {
       request.selectionText = selectionInput.value
@@ -273,8 +273,6 @@
       inlineSelect = select
     }
 
-    const actions = document.createElement('div')
-    actions.className = 'notion-link-actions'
     const actions = document.createElement('div')
     actions.className = 'notion-link-actions'
 
