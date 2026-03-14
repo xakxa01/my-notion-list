@@ -88,7 +88,7 @@
   }
 
   .btn-primary {
-    @apply flex-1 cursor-pointer rounded-lg border border-blue-600 bg-blue-600 px-3 py-2 text-sm text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70;
+    @apply flex-1 cursor-pointer rounded-lg border border-zinc-800 bg-zinc-800 px-3 py-2 text-sm text-white transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-70;
   }
 
   .btn-primary--auth {
@@ -197,7 +197,7 @@
   .topbar-action-btn:focus-visible,
   .icon-btn:focus-visible,
   .text-btn:focus-visible {
-    @apply outline-none ring-2 ring-blue-400 ring-offset-1;
+    @apply outline-none ring-2 ring-zinc-400 ring-offset-1;
   }
 }
 
