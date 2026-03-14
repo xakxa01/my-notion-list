@@ -81,6 +81,19 @@
         color: #27272a;
         word-break: break-word;
       }
+      .notion-link-input {
+        width: 100%;
+        border: 1px solid #e4e4e7;
+        background: #f4f4f5;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 13px;
+        color: #27272a;
+      }
+      .notion-link-input:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(120,120,120,0.35);
+      }
       .notion-link-select {
         width: 100%;
         border: 1px solid #d4d4d8;
@@ -114,6 +127,9 @@
         gap: 8px;
         margin-top: 16px;
       }
+      .notion-link-actions select {
+        width: 180px;
+      }
       .notion-link-primary {
         border: 1px solid #2b2b2f;
         background: #2b2b2f;
@@ -131,8 +147,40 @@
         opacity: 0.7;
         cursor: not-allowed;
       }
+      .notion-link-secondary {
+        border: 1px solid #2b2b2f;
+        background: #fff;
+        color: #2b2b2f;
+        border-radius: 12px;
+        padding: 10px 16px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+      .notion-link-secondary:hover {
+        background: #f4f4f5;
+      }
       .notion-link-select-inline {
         min-width: 160px;
+      }
+      .notion-link-url-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid #d4d4d8;
+        border-radius: 10px;
+        padding: 8px 10px;
+        background: #fff;
+        font-size: 13px;
+        color: #3f3f46;
+      }
+      .notion-link-url-inline img {
+        width: 16px;
+        height: 16px;
+      }
+      .notion-link-url-label {
+        font-weight: 600;
+        color: #2b2b2f;
       }
     `
     document.head.appendChild(style)
@@ -158,26 +206,35 @@
 
     const selectionBlock = document.createElement('div')
     selectionBlock.className = 'notion-link-block'
-    selectionBlock.innerHTML = `
-      <span class="notion-link-label">Selected text</span>
-      <div class="notion-link-value">${truncate(request.selectionText)}</div>
-    `
+    const selectionLabel = document.createElement('span')
+    selectionLabel.className = 'notion-link-label'
+    selectionLabel.textContent = 'Selected text'
+    const selectionInput = document.createElement('textarea')
+    selectionInput.className = 'notion-link-input'
+    selectionInput.rows = 2
+    selectionInput.value = request.selectionText || ''
+    selectionInput.addEventListener('input', () => {
+      request.selectionText = selectionInput.value
+    })
+    selectionBlock.appendChild(selectionLabel)
+    selectionBlock.appendChild(selectionInput)
     card.appendChild(selectionBlock)
 
     const urlBlock = document.createElement('div')
     urlBlock.className = 'notion-link-block'
-    urlBlock.innerHTML = `
-      <span class="notion-link-label">Page URL</span>
-      <div class="notion-link-value">${truncate(request.pageUrl, 140)}</div>
-    `
-    card.appendChild(urlBlock)
-
-    const urlPropBlock = document.createElement('div')
-    urlPropBlock.className = 'notion-link-block'
     const urlLabel = document.createElement('span')
     urlLabel.className = 'notion-link-label'
-    urlLabel.textContent = 'URL property'
-    urlPropBlock.appendChild(urlLabel)
+    urlLabel.textContent = 'Page URL'
+    const urlInput = document.createElement('input')
+    urlInput.className = 'notion-link-input'
+    urlInput.type = 'text'
+    urlInput.value = request.pageUrl || ''
+    urlInput.addEventListener('input', () => {
+      request.pageUrl = urlInput.value
+    })
+    urlBlock.appendChild(urlLabel)
+    urlBlock.appendChild(urlInput)
+    card.appendChild(urlBlock)
 
     const urlProperties = Array.isArray(request.urlProperties) ? request.urlProperties : []
     const selectValue =
@@ -200,20 +257,20 @@
         selectedProperty = e.target.value
       })
       inlineSelect = select
-    } else {
-      const pill = document.createElement('div')
-      pill.className = 'notion-link-pill'
-      pill.innerHTML = `
-        <img src="${chrome.runtime.getURL('icons/icon-link.svg')}" alt="" />
-        <span>${urlProperties[0] || 'No URL property found'}</span>
-      `
-      urlPropBlock.appendChild(pill)
     }
-    card.appendChild(urlPropBlock)
 
     const actions = document.createElement('div')
     actions.className = 'notion-link-actions'
     if (inlineSelect) actions.appendChild(inlineSelect)
+    if (urlProperties.length === 1) {
+      const inlineLabel = document.createElement('div')
+      inlineLabel.className = 'notion-link-url-inline'
+      inlineLabel.innerHTML = `
+        <img src="${chrome.runtime.getURL('icons/icon-link.svg')}" alt="" />
+        <span class="notion-link-url-label">${urlProperties[0]}</span>
+      `
+      actions.appendChild(inlineLabel)
+    }
     const saveButton = document.createElement('button')
     saveButton.className = 'notion-link-primary'
     saveButton.textContent = 'Save with link'
@@ -233,6 +290,25 @@
       )
     })
     actions.appendChild(saveButton)
+    const saveWithoutLink = document.createElement('button')
+    saveWithoutLink.className = 'notion-link-secondary'
+    saveWithoutLink.textContent = 'Save without link'
+    saveWithoutLink.addEventListener('click', () => {
+      saveWithoutLink.disabled = true
+      saveWithoutLink.textContent = 'Saving...'
+      chrome.runtime.sendMessage(
+        { type: 'CONFIRM_LINK_SAVE_REQUEST', requestId: request.id, propertyKey: '' },
+        (response) => {
+          if (!response || !response.ok) {
+            saveWithoutLink.disabled = false
+            saveWithoutLink.textContent = 'Save without link'
+            return
+          }
+          close(false)
+        }
+      )
+    })
+    actions.appendChild(saveWithoutLink)
     card.appendChild(actions)
 
     overlay.appendChild(card)
