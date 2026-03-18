@@ -95,6 +95,7 @@ export function createLinkSaveMessageHandler({
     if (message.type === 'CONFIRM_LINK_SAVE_REQUEST') {
       const requestId = typeof message.requestId === 'string' ? message.requestId : ''
       const propertyKey = typeof message.propertyKey === 'string' ? message.propertyKey.trim() : ''
+      const shouldSaveLink = propertyKey.length > 0
 
       getPendingLinkRequest()
         .then(async (request) => {
@@ -115,10 +116,11 @@ export function createLinkSaveMessageHandler({
             return sendResponse({ ok: false })
           }
 
-          const selectedProperty =
-            propertyKey && request.urlProperties.includes(propertyKey)
+          const selectedProperty = shouldSaveLink
+            ? propertyKey && request.urlProperties.includes(propertyKey)
               ? propertyKey
               : request.defaultUrlProperty
+            : null
 
           await createPageWithOptionalUrl(
             token,

@@ -1,6 +1,14 @@
 @layer components {
   .options-shell {
-    @apply min-h-screen min-w-[360px] bg-zinc-50 p-6 font-sans text-[14px] text-zinc-900;
+    min-height: 100vh;
+    min-width: 360px;
+    background: #191919;
+    color: rgba(255, 255, 255, 0.92);
+    @apply p-6 font-sans text-[14px];
+  }
+
+  .options-header {
+    @apply mb-4 flex items-center justify-between gap-3;
   }
 
   .options-container {
@@ -8,7 +16,18 @@
   }
 
   .options-title {
-    @apply mb-4 text-center text-[1.25rem] font-semibold;
+    @apply m-0 text-center text-[1.25rem] font-semibold;
+  }
+
+  .options-theme-toggle {
+    @apply inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  .options-theme-label {
+    @apply inline-flex items-center gap-1.5 text-[13px] font-medium;
   }
 
   .options-section {
@@ -20,11 +39,14 @@
   }
 
   .options-help {
-    @apply mt-1 text-xs text-zinc-500;
+    @apply mt-1 text-xs;
+    color: rgba(255, 255, 255, 0.55);
   }
 
   .options-card {
-    @apply mt-2.5 rounded-[10px] border border-zinc-300 bg-white p-2.5;
+    @apply mt-2.5 rounded-[10px] p-2.5;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: #202020;
   }
 
   .options-card-head {
@@ -32,7 +54,8 @@
   }
 
   .options-card-title {
-    @apply text-[13px] font-semibold text-zinc-800;
+    @apply text-[13px] font-semibold;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .options-actions {
@@ -52,15 +75,24 @@
   }
 
   .options-tabs-list {
-    @apply relative flex items-center gap-1 overflow-visible rounded-full border border-zinc-200 bg-zinc-100 p-1;
+    @apply relative flex items-center gap-1 overflow-visible rounded-full p-1;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #1b1b1b;
   }
 
   .options-tabs-cursor {
-    @apply rounded-full border border-zinc-200 bg-white shadow-sm;
+    @apply rounded-full shadow-sm;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #2a2a2a;
   }
 
   .options-tab {
-    @apply w-auto flex-none px-3 py-1 text-[12px] font-medium text-zinc-600 transition-colors data-[selected=true]:font-semibold data-[selected=true]:text-zinc-900;
+    @apply w-auto flex-none px-3 py-1 text-[12px] font-medium transition-colors data-[selected=true]:font-semibold;
+    color: rgba(255, 255, 255, 0.52);
+  }
+
+  .options-tab[data-selected='true'] {
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .options-tab-content {
@@ -68,11 +100,19 @@
   }
 
   .options-btn {
-    @apply border border-zinc-300 bg-white px-2.5 text-xs text-zinc-800 hover:bg-zinc-50;
+    @apply px-2.5 text-xs;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .options-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .options-inline-note {
-    @apply text-xs text-zinc-500;
+    @apply text-xs;
+    color: rgba(255, 255, 255, 0.55);
   }
 
   .options-inline-spinner {
@@ -80,7 +120,8 @@
   }
 
   .options-note {
-    @apply mb-2 text-xs text-zinc-500;
+    @apply mb-2 text-xs;
+    color: rgba(255, 255, 255, 0.55);
   }
 
   .options-note--center {
@@ -92,7 +133,10 @@
   }
 
   .options-list-item {
-    @apply flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[15px] text-zinc-900;
+    @apply flex items-center justify-between rounded-lg px-2.5 py-2 text-[15px];
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #191919;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .options-list-label {
@@ -100,7 +144,9 @@
   }
 
   .options-ds-icon {
-    @apply flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-[16px];
+    @apply flex h-7 w-7 items-center justify-center rounded-md text-[16px];
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #202020;
   }
 
   .options-ds-icon--emoji {
@@ -129,6 +175,7 @@
 
   .options-summary {
     @apply mb-1.5 cursor-pointer font-medium;
+    color: rgba(255, 255, 255, 0.9);
   }
 
   .options-field-label {
@@ -156,7 +203,8 @@
   }
 
   .options-subtitle {
-    @apply mb-2 text-[12px] font-semibold text-zinc-600;
+    @apply mb-2 text-[12px] font-semibold;
+    color: rgba(255, 255, 255, 0.58);
   }
 
   .options-url-row {
@@ -176,13 +224,23 @@
   }
 
   .options-url-name {
-    @apply text-[13px] text-zinc-800;
+    @apply text-[13px];
+    color: rgba(255, 255, 255, 0.9);
   }
 
   .options-url-chip {
-    @apply inline-flex items-center gap-1 bg-zinc-200/80 text-[13px] text-zinc-700;
+    @apply inline-flex items-center gap-1 text-[13px];
+    background: #2a2a2a;
+    color: rgba(255, 255, 255, 0.9);
   }
 
+  .options-url-select-shell {
+    @apply inline-flex items-center gap-2 rounded-full;
+    padding-left: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #2a2a2a;
+    color: rgba(255, 255, 255, 0.9);
+  }
 
   .options-url-select {
     width: fit-content;
@@ -196,12 +254,17 @@
   }
 
   .options-url-select-trigger {
-    @apply h-7 min-h-0 rounded-full bg-zinc-200/80 px-2 text-[12px] text-zinc-700 shadow-none;
+    @apply h-7 min-h-0 rounded-full bg-transparent px-0 text-[13px] shadow-none;
+    padding-left: 0;
+    padding-right: 24px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.9);
     width: fit-content;
     max-width: none;
     overflow: visible;
     white-space: nowrap;
     min-width: max-content;
+    border: none;
   }
 
   .options-url-select-inner {
@@ -209,17 +272,24 @@
     max-width: max-content;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 0;
   }
 
 
   .options-url-select-value {
-    @apply text-[13px] text-zinc-700;
+    @apply text-[13px];
+    color: rgba(255, 255, 255, 0.9);
     width: fit-content;
     max-width: none !important;
     white-space: nowrap;
     overflow: visible !important;
     text-overflow: clip !important;
+    padding: 0;
+  }
+
+  .options-url-select-caret {
+    @apply ml-1;
+    color: rgba(255, 255, 255, 0.72);
   }
 
   .options-url-select-listbox {
@@ -230,16 +300,156 @@
   .options-url-select-popover {
     width: max-content;
     max-width: none;
-    @apply rounded-xl border border-zinc-200 bg-white text-zinc-800;
+    @apply rounded-xl;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .options-url-select-item {
     @apply text-[12px] whitespace-nowrap;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .options-btn:focus-visible,
   .options-summary:focus-visible,
   .options-input:focus-visible {
     @apply outline-none ring-2 ring-zinc-400 ring-offset-1;
+  }
+
+  :root:not(.dark) .options-shell {
+    @apply bg-zinc-50 text-zinc-900;
+  }
+
+  :root:not(.dark) .options-theme-toggle {
+    @apply border-zinc-300 bg-white text-zinc-800;
+  }
+
+  :root:not(.dark) .options-help,
+  :root:not(.dark) .options-inline-note,
+  :root:not(.dark) .options-note,
+  :root:not(.dark) .options-subtitle {
+    @apply text-zinc-500;
+  }
+
+  :root:not(.dark) .options-card {
+    @apply border-zinc-300 bg-white;
+  }
+
+  :root:not(.dark) .options-card-title,
+  :root:not(.dark) .options-summary,
+  :root:not(.dark) .options-url-name {
+    @apply text-zinc-800;
+  }
+
+  :root:not(.dark) .options-tabs-list {
+    @apply border-zinc-200 bg-zinc-100;
+  }
+
+  :root:not(.dark) .options-tabs-cursor {
+    @apply border-zinc-200 bg-white;
+  }
+
+  :root:not(.dark) .options-tab {
+    @apply text-zinc-600 data-[selected=true]:text-zinc-900;
+  }
+
+  :root:not(.dark) .options-btn {
+    @apply border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50;
+  }
+
+  :root:not(.dark) .options-list-item {
+    @apply border-zinc-200 bg-zinc-50 text-zinc-900;
+  }
+
+  :root:not(.dark) .options-ds-icon {
+    @apply border-zinc-200 bg-white;
+  }
+
+  :root:not(.dark) .options-url-chip {
+    @apply bg-zinc-200/80 text-zinc-700;
+  }
+
+  :root:not(.dark) .options-url-select-shell {
+    @apply border-zinc-200 bg-zinc-200/80 text-zinc-700;
+  }
+
+  :root:not(.dark) .options-url-select-trigger {
+    @apply bg-transparent text-zinc-700;
+  }
+
+  :root:not(.dark) .options-url-select-value {
+    @apply text-zinc-700;
+  }
+
+  :root:not(.dark) .options-url-select-caret {
+    @apply text-zinc-500;
+  }
+
+  :root:not(.dark) .options-url-select-popover {
+    @apply border-zinc-200 bg-white text-zinc-800;
+  }
+
+  :root:not(.dark) .options-url-select-item {
+    @apply text-zinc-800;
+  }
+
+  .options-dialog-backdrop {
+    @apply fixed inset-0 z-50 flex items-center justify-center p-4;
+    background: rgba(0, 0, 0, 0.42);
+  }
+
+  .options-dialog {
+    @apply w-full max-w-[420px] rounded-2xl p-5;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #202020;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+  }
+
+  .options-dialog-header {
+    @apply px-5 pb-0 pt-5;
+  }
+
+  .options-dialog-body {
+    @apply px-5 py-0;
+  }
+
+  .options-dialog-footer {
+    @apply px-5 pb-5 pt-5;
+  }
+
+  .options-dialog-close {
+    @apply hidden;
+  }
+
+  .options-dialog-title {
+    @apply m-0 text-[18px] font-semibold;
+    color: rgba(255, 255, 255, 0.96);
+  }
+
+  .options-dialog-text {
+    @apply mb-0 mt-2 text-[13px] leading-6;
+    color: rgba(255, 255, 255, 0.68);
+  }
+
+  .options-dialog-actions {
+    @apply mt-5 flex items-center justify-end gap-2;
+  }
+
+  .options-btn--ghost {
+    background: transparent;
+  }
+
+  :root:not(.dark) .options-dialog {
+    @apply border-zinc-200 bg-white;
+    box-shadow: 0 24px 60px rgba(24, 24, 27, 0.16);
+  }
+
+  :root:not(.dark) .options-dialog-title {
+    @apply text-zinc-900;
+  }
+
+  :root:not(.dark) .options-dialog-text {
+    @apply text-zinc-600;
   }
 }

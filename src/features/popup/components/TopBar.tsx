@@ -39,28 +39,30 @@ export function TopBar({ state, actions }: TopBarProps) {
           My Notion List
         </h1>
 
-        {state.token && (
-          <div className="topbar-actions">
-            <button
-              type="button"
-              className="topbar-action-btn"
-              onClick={actions.openSettings}
-              title="Settings"
-              aria-label="Settings"
-            >
-              <IconSettings size={16} stroke={1.8} />
-            </button>
-            <button
-              type="button"
-              className="topbar-action-btn"
-              onClick={actions.disconnect}
-              title="Sign out"
-              aria-label="Sign out"
-            >
-              <IconLogout size={16} stroke={2} />
-            </button>
-          </div>
-        )}
+        <div className="topbar-actions">
+          {state.token && (
+            <>
+              <button
+                type="button"
+                className="topbar-action-btn"
+                onClick={actions.openSettings}
+                title="Settings"
+                aria-label="Settings"
+              >
+                <IconSettings size={16} stroke={1.8} />
+              </button>
+              <button
+                type="button"
+                className="topbar-action-btn"
+                onClick={actions.disconnect}
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <IconLogout size={16} stroke={2} />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {state.token && (

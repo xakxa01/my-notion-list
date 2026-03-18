@@ -15,6 +15,21 @@ declare const chrome: {
           sendResponse: (r?: unknown) => void
         ) => void
       ) => void
+      removeListener: (
+        listener: (
+          msg: unknown,
+          sender: unknown,
+          sendResponse: (r?: unknown) => void
+        ) => void
+      ) => void
+    }
+  }
+}
+
+declare global {
+  interface Window {
+    __notionLinkPromptController?: {
+      dispose: () => void
     }
   }
 }
@@ -70,7 +85,7 @@ function openPrompt() {
   root.render(<LinkPromptPage onRequestClose={closePrompt} />)
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+const messageListener = (message: unknown, _sender: unknown, sendResponse: (r?: unknown) => void) => {
   const typedMessage = message as LinkPromptMessage | undefined
 
   if (typedMessage?.type === 'SHOW_LINK_PROMPT') {
@@ -86,4 +101,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   sendResponse?.({ ok: false })
-})
+}
+
+function disposePromptController() {
+  chrome.runtime.onMessage.removeListener(messageListener)
+  removeRoot()
+}
+
+window.__notionLinkPromptController?.dispose()
+chrome.runtime.onMessage.addListener(messageListener)
+window.__notionLinkPromptController = {
+  dispose: disposePromptController,
+}

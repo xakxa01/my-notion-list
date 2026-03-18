@@ -1,4 +1,5 @@
 import type { NotionIcon } from '@/shared/notion/types'
+import type { ThemeMode } from '@/shared/theme/types'
 
 export type DbOption = {
   id: string
@@ -27,6 +28,9 @@ export type SettingsViewState = {
   linkSaveMode: LinkSaveMode
   resettingStorage: boolean
   storageMessage: string | null
+  themeMode: ThemeMode
+  pendingThemeMode: ThemeMode | null
+  isThemeDialogOpen: boolean
 }
 
 export type SettingsViewActions = {
@@ -36,4 +40,7 @@ export type SettingsViewActions = {
   toggleDataSource: (id: string, checked: boolean) => void
   setLinkSaveMode: (mode: LinkSaveMode) => void
   setDefaultUrlProperty: (databaseId: string, propertyKey: string) => void
+  setThemeMode: (enabled: boolean) => void
+  cancelThemeChange: () => void
+  confirmThemeChange: () => void
 }

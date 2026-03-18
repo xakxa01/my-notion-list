@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { resolvePromptBadgeColors } from '@/features/link-prompt/lib/promptColors'
+import { useThemeMode } from '@/shared/theme/hooks/useThemeMode'
 import type {
   ConfirmResponse,
   LinkPromptViewActions,
@@ -15,6 +16,7 @@ type LinkPromptController = {
 export function useLinkPrompt(
   onRequestClose: (cancel: boolean) => void
 ): LinkPromptController {
+  const { themeMode } = useThemeMode({ applyToDocument: false })
   const [loading, setLoading] = useState(true)
   const [request, setRequest] = useState<LinkPromptViewState['request']>(null)
   const [selectedProperty, setSelectedProperty] = useState('')
@@ -93,6 +95,7 @@ export function useLinkPrompt(
       minimized,
       urlProperties,
       templateColors,
+      themeMode,
     },
     actions: {
       close,

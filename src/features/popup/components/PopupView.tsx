@@ -3,14 +3,16 @@ import { DataSourceOrderPanel } from '@/features/popup/components/DataSourceOrde
 import { TemplatesPanel } from '@/features/popup/components/TemplatesPanel'
 import { TopBar } from '@/features/popup/components/TopBar'
 import type { PopupController } from '@/features/popup/hooks/usePopupController'
+import type { ThemeMode } from '@/shared/theme/types'
 
 type PopupViewProps = {
   controller: PopupController
+  themeMode: ThemeMode
 }
 
-export function PopupView({ controller }: PopupViewProps) {
+export function PopupView({ controller, themeMode }: PopupViewProps) {
   return (
-    <div className="popup-shell">
+    <div className="popup-shell" data-theme={themeMode}>
       <TopBar state={controller.topBar} actions={controller.topBarActions} />
 
       {controller.message && (

@@ -15,6 +15,9 @@ export function injectLinkPromptStyles() {
       pointer-events: auto;
       background: transparent;
     }
+    .notion-link-root[data-theme="dark"] {
+      color: rgba(255, 255, 255, 0.92);
+    }
     .notion-link-card {
       position: relative;
       width: 620px;
@@ -27,6 +30,11 @@ export function injectLinkPromptStyles() {
       animation: notionPromptIn 0.16s ease-out;
       pointer-events: auto;
       user-select: none;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-card {
+      background: #191919;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 22px 42px rgba(0,0,0,0.42);
     }
     @keyframes notionPromptIn {
       from { opacity: 0; transform: scale(0.98); }
@@ -46,6 +54,19 @@ export function injectLinkPromptStyles() {
       align-items: center;
       justify-content: center;
       cursor: pointer;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-close,
+    .notion-link-root[data-theme="dark"] .notion-link-minimize,
+    .notion-link-root[data-theme="dark"] .notion-link-close-min,
+    .notion-link-root[data-theme="dark"] .notion-link-restore {
+      background: #27272a;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-close:hover,
+    .notion-link-root[data-theme="dark"] .notion-link-minimize:hover,
+    .notion-link-root[data-theme="dark"] .notion-link-close-min:hover,
+    .notion-link-root[data-theme="dark"] .notion-link-restore:hover {
+      background: rgba(255,255,255,0.08);
     }
     .notion-link-close:hover {
       background: #e4e4e7;
@@ -74,6 +95,12 @@ export function injectLinkPromptStyles() {
       font-size: 1.05rem;
       font-weight: 600;
     }
+    .notion-link-root[data-theme="dark"] .notion-link-title,
+    .notion-link-root[data-theme="dark"] .notion-link-template-label,
+    .notion-link-root[data-theme="dark"] .notion-link-chip-label,
+    .notion-link-root[data-theme="dark"] .notion-link-native-select {
+      color: rgba(255, 255, 255, 0.92);
+    }
     .notion-link-block {
       margin-bottom: 14px;
       display: flex;
@@ -89,6 +116,9 @@ export function injectLinkPromptStyles() {
       width: 95%;
       text-align: left;
     }
+    .notion-link-root[data-theme="dark"] .notion-link-label {
+      color: rgba(255, 255, 255, 0.62);
+    }
     .notion-link-input {
       width: 95%;
       max-width: none;
@@ -101,6 +131,11 @@ export function injectLinkPromptStyles() {
       margin: 0 auto;
       display: block;
       user-select: text;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-input {
+      border-color: rgba(255, 255, 255, 0.1);
+      background: #202020;
+      color: rgba(255, 255, 255, 0.92);
     }
     .notion-link-input:focus-visible {
       outline: none;
@@ -130,13 +165,26 @@ export function injectLinkPromptStyles() {
       background: #2f2f33;
       color: #fff;
       border-radius: 12px;
-      padding: 8px 10px;
+      padding: 0 16px;
       font-size: 14px;
-      min-width: 0;
-      height: 40px;
+      font-weight: 500;
+      min-width: 190px;
+      height: 44px;
       white-space: nowrap;
       cursor: pointer;
       transition: background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-primary {
+      border-color: rgba(255, 255, 255, 0.14);
+      background: #f1f1ef;
+      color: #191919;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-primary:hover {
+      background: #ffffff;
     }
     .notion-link-primary:hover {
       background: #242427;
@@ -150,13 +198,26 @@ export function injectLinkPromptStyles() {
       background: #fff;
       color: #2f2f33;
       border-radius: 12px;
-      padding: 8px 10px;
+      padding: 0 16px;
       font-size: 14px;
-      min-width: 0;
-      height: 40px;
+      font-weight: 500;
+      min-width: 190px;
+      height: 44px;
       white-space: nowrap;
       cursor: pointer;
       transition: background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-secondary {
+      border-color: rgba(255, 255, 255, 0.12);
+      background: #202020;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-secondary:hover {
+      background: rgba(255, 255, 255, 0.06);
     }
     .notion-link-secondary:hover {
       background: #f4f4f5;
@@ -171,12 +232,25 @@ export function injectLinkPromptStyles() {
       color: #2b2b2f;
       font-size: 12.5px;
       font-weight: 600;
-      padding: 6px 12px;
+      line-height: 1;
+      min-height: 40px;
+      padding: 0 14px;
+      box-sizing: border-box;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-chip,
+    .notion-link-root[data-theme="dark"] .notion-link-select-shell {
+      background: #2a2a2a;
+      border-color: rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.92);
     }
     .notion-link-chip-icon {
       display: inline-flex;
       align-items: center;
       color: #2b2b2f;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-chip-icon,
+    .notion-link-root[data-theme="dark"] .notion-link-select-caret {
+      color: rgba(255, 255, 255, 0.9);
     }
     .notion-link-chip-label {
       white-space: nowrap;
@@ -187,10 +261,12 @@ export function injectLinkPromptStyles() {
       gap: 8px;
       border: 1px solid #e4e4e7;
       border-radius: 999px;
-      padding: 6px 12px;
+      min-height: 40px;
+      padding: 0 14px;
       background: #f4f4f5;
       white-space: nowrap;
       cursor: pointer;
+      box-sizing: border-box;
     }
     .notion-link-native-select {
       appearance: none;
@@ -200,10 +276,13 @@ export function injectLinkPromptStyles() {
       font-size: 12.5px;
       color: #2b2b2f;
       font-weight: 600;
+      line-height: 1;
       white-space: nowrap;
       outline: none;
       cursor: pointer;
-      padding-right: 4px;
+      height: 100%;
+      margin: 0;
+      padding: 0 4px 0 0;
     }
     .notion-link-native-select:focus {
       outline: none;
@@ -219,10 +298,17 @@ export function injectLinkPromptStyles() {
       gap: 6px;
       border: 1px solid #e4e4e7;
       border-radius: 999px;
-      padding: 6px 12px;
+      min-height: 40px;
+      padding: 0 14px;
       background: #f4f4f5;
       font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1;
       color: #3f3f46;
+      box-sizing: border-box;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-template-inline {
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
     }
     .notion-link-template-emoji {
       font-size: 14px;
@@ -250,6 +336,12 @@ export function injectLinkPromptStyles() {
       box-shadow: 0 12px 24px rgba(0,0,0,0.16);
       pointer-events: auto;
       cursor: pointer;
+    }
+    .notion-link-root[data-theme="dark"] .notion-link-minimized {
+      background: #191919;
+      border-color: rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.36);
     }
     .notion-link-close-min {
       position: static;

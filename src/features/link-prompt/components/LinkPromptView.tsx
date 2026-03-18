@@ -14,7 +14,7 @@ export function LinkPromptView({ state, actions }: LinkPromptViewProps) {
   if (state.loading || !state.request) return null
 
   return (
-    <div className="notion-link-root">
+    <div className="notion-link-root" data-theme={state.themeMode}>
       {state.minimized ? (
         <div
           className="notion-link-minimized"

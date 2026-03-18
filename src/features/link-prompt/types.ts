@@ -1,3 +1,5 @@
+import type { ThemeMode } from '@/shared/theme/types'
+
 export type PendingLinkSaveRequest = {
   id: string
   selectionText?: string
@@ -39,6 +41,7 @@ export type LinkPromptViewState = {
   minimized: boolean
   urlProperties: string[]
   templateColors: PromptBadgeColors
+  themeMode: ThemeMode
 }
 
 export type LinkPromptViewActions = {

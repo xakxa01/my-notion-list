@@ -1,6 +1,22 @@
 @layer base {
+  :root {
+    color-scheme: dark;
+  }
+
   body {
     margin: 0;
+    background: #191919;
+    color: rgba(255, 255, 255, 0.92);
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+
+  :root:not(.dark) {
+    color-scheme: light;
+  }
+
+  :root:not(.dark) body {
     background: #fff;
     color: #18181b;
   }

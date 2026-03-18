@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX } from '@/features/settings/constants'
+import { useThemeMode } from '@/shared/theme/hooks/useThemeMode'
+import type { ThemeMode } from '@/shared/theme/types'
 import type {
   DbOption,
   LinkSaveMode,
@@ -14,6 +16,7 @@ type SettingsController = {
 }
 
 export function useSettingsPage(): SettingsController {
+  const { themeMode, setThemeMode } = useThemeMode()
   const [databases, setDatabases] = useState<DbOption[]>([])
   const [urlPropertySources, setUrlPropertySources] = useState<UrlPropertyInfo[]>([])
   const [urlPropertyDefaults, setUrlPropertyDefaults] = useState<Record<string, string>>({})
@@ -26,6 +29,7 @@ export function useSettingsPage(): SettingsController {
   const [linkSaveMode, setLinkSaveModeState] = useState<LinkSaveMode>('off')
   const [resettingStorage, setResettingStorage] = useState(false)
   const [storageMessage, setStorageMessage] = useState<string | null>(null)
+  const [pendingThemeMode, setPendingThemeMode] = useState<ThemeMode | null>(null)
 
   const loadLinkSettings = useCallback(() => {
     chrome.runtime.sendMessage({ type: 'GET_LINK_SAVE_SETTINGS' }, (response) => {
@@ -227,6 +231,26 @@ export function useSettingsPage(): SettingsController {
     )
   }, [])
 
+  const handleThemeModeChange = useCallback((enabled: boolean) => {
+    const nextMode = enabled ? 'dark' : 'light'
+    setPendingThemeMode(nextMode)
+  }, [])
+
+  const cancelThemeChange = useCallback(() => {
+    setPendingThemeMode(null)
+  }, [])
+
+  const confirmThemeChange = useCallback(() => {
+    if (!pendingThemeMode) return
+
+    const nextThemeMode = pendingThemeMode
+    setPendingThemeMode(null)
+
+    setThemeMode(nextThemeMode, () => {
+      chrome.runtime.reload()
+    })
+  }, [pendingThemeMode, setThemeMode])
+
   return {
     state: {
       databases,
@@ -241,6 +265,9 @@ export function useSettingsPage(): SettingsController {
       linkSaveMode,
       resettingStorage,
       storageMessage,
+      themeMode,
+      pendingThemeMode,
+      isThemeDialogOpen: pendingThemeMode !== null,
     },
     actions: {
       refreshDataSources: loadDataSources,
@@ -249,6 +276,9 @@ export function useSettingsPage(): SettingsController {
       toggleDataSource,
       setLinkSaveMode,
       setDefaultUrlProperty,
+      setThemeMode: handleThemeModeChange,
+      cancelThemeChange,
+      confirmThemeChange,
     },
   }
 }

@@ -10,20 +10,12 @@ export async function openLinkPrompt(request: PendingLinkSaveRequest): Promise<v
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id) return
 
-  await new Promise<void>((resolve) => {
-    chrome.tabs.sendMessage(tab.id, { type: 'SHOW_LINK_PROMPT' }, () => {
-      if (!chrome.runtime.lastError) {
-        resolve()
-        return
-      }
+  await chrome.scripting
+    .executeScript({ target: { tabId: tab.id }, files: ['link-prompt-content.js'] })
+    .catch(() => {})
 
-      chrome.scripting
-        .executeScript({ target: { tabId: tab.id }, files: ['link-prompt-content.js'] })
-        .then(() => {
-          chrome.tabs.sendMessage(tab.id, { type: 'SHOW_LINK_PROMPT' }, () => resolve())
-        })
-        .catch(() => resolve())
-    })
+  await new Promise<void>((resolve) => {
+    chrome.tabs.sendMessage(tab.id, { type: 'SHOW_LINK_PROMPT' }, () => resolve())
   })
 }
 
