@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/copy-extension.js",
+    "build": "tsc -b && vite build && vite build --config vite.content.config.ts && node scripts/copy-extension.js",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
@@ -13,10 +13,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@heroui/button": "^2.2.32",
+    "@heroui/checkbox": "^2.3.32",
+    "@heroui/chip": "^2.2.25",
+    "@heroui/select": "^2.4.33",
+    "@heroui/skeleton": "^2.2.18",
+    "@heroui/spinner": "^2.2.29",
+    "@heroui/switch": "^2.2.27",
+    "@heroui/system": "^2.4.28",
+    "@heroui/tabs": "^2.2.29",
+    "@heroui/theme": "^2.4.26",
     "@tabler/icons-react": "^3.36.1",
     "axios": "^1.13.6",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "framer-motion": "^12.37.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",
@@ -34,7 +45,7 @@
     "globals": "^15.9.0",
     "postcss": "^8.5.6",
     "prettier": "^3.8.1",
-    "tailwindcss": "^4.1.18",
+    "tailwindcss": "^4.2.1",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.0.1",
     "vite": "^5.4.1"

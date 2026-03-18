@@ -8,10 +8,6 @@ const ext = path.join(__dirname, '..', 'extension')
 
 if (!fs.existsSync(dist)) fs.mkdirSync(dist, { recursive: true })
 fs.copyFileSync(path.join(ext, 'manifest.json'), path.join(dist, 'manifest.json'))
-const contentScript = path.join(ext, 'link-prompt-content.js')
-if (fs.existsSync(contentScript)) {
-  fs.copyFileSync(contentScript, path.join(dist, 'link-prompt-content.js'))
-}
 const iconsSrc = path.join(ext, 'icons')
 const iconsDist = path.join(dist, 'icons')
 if (!fs.existsSync(iconsDist)) fs.mkdirSync(iconsDist, { recursive: true })

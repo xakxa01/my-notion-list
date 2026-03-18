@@ -10,6 +10,11 @@ import react from '@vitejs/plugin-react-swc'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: './',
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -20,8 +25,11 @@ export default defineConfig({
         background: path.resolve(__dirname, 'extension/background.ts'),
       },
       output: {
-        entryFileNames: (chunkInfo) =>
-          chunkInfo.name === 'background' ? 'background.js' : 'assets/[name]-[hash].js',
+        entryFileNames: (chunkInfo) => {
+          if (chunkInfo.name === 'background') return 'background.js'
+          if (chunkInfo.name === 'link-prompt-content') return 'link-prompt-content.js'
+          return 'assets/[name]-[hash].js'
+        },
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },
