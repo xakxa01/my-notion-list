@@ -22,6 +22,7 @@ export interface NotionTemplate {
   id: string
   name: string
   icon?: { type: 'emoji'; emoji: string } | { type: 'file'; file: { url: string } } | null
+  color?: string | null
 }
 
 export interface NotionDataSourceDetail {
@@ -34,7 +35,12 @@ export interface CachedDataSource {
   id: string
   name: string
   titlePropertyKey: string
-  templates: Array<{ id: string; name: string; icon?: { type: 'emoji'; emoji: string } | { type: 'file'; file: { url: string } } | null }>
+  templates: Array<{
+    id: string
+    name: string
+    icon?: { type: 'emoji'; emoji: string } | { type: 'file'; file: { url: string } } | null
+    color?: string | null
+  }>
 }
 
 export type TemplateChoice = { type: 'none' } | { type: 'default' } | { type: 'template_id'; template_id: string }

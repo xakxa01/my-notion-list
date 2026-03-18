@@ -287,14 +287,67 @@ async function listTemplates(
 ): Promise<Template[]> {
   type RawTemplate = { id: string; name: string; icon?: NotionIcon; pageId?: string }
 
-  const getPageIcon = async (pageId: string): Promise<NotionIcon> => {
+  const getPageMeta = async (
+    pageId: string
+  ): Promise<{ icon: NotionIcon; color: string | null }> => {
     try {
       const res = await notionFetch(token, `/v1/pages/${pageId}`, { method: 'GET' })
-      if (!res.ok) return null
-      const page = (await res.json()) as { icon?: unknown }
-      return parseNotionIcon(page.icon)
+      if (!res.ok) return { icon: null, color: null }
+      const page = (await res.json()) as {
+        icon?: unknown
+        properties?: Record<string, { type?: string; [key: string]: unknown }>
+      }
+      let color: string | null = null
+      const properties = page.properties ?? {}
+      const typeKey = Object.keys(properties).find(
+        (key) => key.trim().toLowerCase() === 'type'
+      )
+      if (typeKey) {
+        const prop = properties[typeKey]
+        if (prop && typeof prop === 'object') {
+          const type = String(prop.type || '')
+          if (type === 'select') {
+            const select = (prop as { select?: { color?: string } }).select
+            if (select?.color) color = select.color
+          } else if (type === 'status') {
+            const status = (prop as { status?: { color?: string } }).status
+            if (status?.color) color = status.color
+          } else if (type === 'multi_select') {
+            const multi = (prop as { multi_select?: Array<{ color?: string }> }).multi_select
+            if (Array.isArray(multi) && multi[0]?.color) color = multi[0].color || null
+          }
+        }
+      }
+      if (!color) {
+        for (const prop of Object.values(properties)) {
+          if (!prop || typeof prop !== 'object') continue
+          const type = String(prop.type || '')
+          if (type === 'select') {
+            const select = (prop as { select?: { color?: string } }).select
+            if (select?.color) {
+              color = select.color
+              break
+            }
+          }
+          if (type === 'status') {
+            const status = (prop as { status?: { color?: string } }).status
+            if (status?.color) {
+              color = status.color
+              break
+            }
+          }
+          if (type === 'multi_select') {
+            const multi = (prop as { multi_select?: Array<{ color?: string }> }).multi_select
+            if (Array.isArray(multi) && multi[0]?.color) {
+              color = multi[0].color || null
+              break
+            }
+          }
+        }
+      }
+      return { icon: parseNotionIcon(page.icon), color }
     } catch {
-      return null
+      return { icon: null, color: null }
     }
   }
 
@@ -311,14 +364,16 @@ async function listTemplates(
               id: template.id,
               name: template.name,
               icon: template.icon || null,
+              color: null,
             }
           }
           const pageId = template.pageId || template.id
-          const pageIcon = await getPageIcon(pageId)
+          const { icon: pageIcon, color } = await getPageMeta(pageId)
           return {
             id: template.id,
             name: template.name,
             icon: pageIcon || template.icon || null,
+            color: color ?? null,
           }
         })
       )

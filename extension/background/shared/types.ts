@@ -7,5 +7,5 @@ export type CachedSelectedDb = {
   icon: NotionIcon
   titlePropertyKey: string
   urlPropertyKeys: string[]
-  templates: Array<{ id: string; name: string; icon?: NotionIcon }>
+  templates: Array<{ id: string; name: string; icon?: NotionIcon; color?: string | null }>
 }

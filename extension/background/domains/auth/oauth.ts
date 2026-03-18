@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { TRUSTED_OAUTH_PROXY_URLS } from '../shared/constants'
+import { TRUSTED_OAUTH_PROXY_URLS } from '../../shared/constants'
 
 type OAuthConfig = { clientId: string; proxyUrl: string }
 

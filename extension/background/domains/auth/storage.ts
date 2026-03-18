@@ -5,7 +5,7 @@ import {
   DEFAULT_OAUTH_PROXY_URL,
   OAUTH_CLIENT_ID_KEY,
   OAUTH_PROXY_URL_KEY,
-} from '../shared/constants'
+} from '../../shared/constants'
 
 const TOKEN_KEY = 'notion_token'
 

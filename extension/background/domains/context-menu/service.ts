@@ -3,25 +3,17 @@ import {
   MENU_SEPARATOR,
   ROOT_MENU_BASE_TITLE,
   ROOT_MENU_ID,
-} from '../shared/constants'
-import { getTemplateMenuTitle, truncateLabel } from '../shared/menu'
+} from '../../shared/constants'
+import { getTemplateMenuTitle, truncateLabel } from '../../shared/menu'
 import {
   LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX,
   LINK_SAVE_MODE_KEY,
-} from '../shared/constants'
-import type { CachedSelectedDb } from '../shared/types'
+} from '../../shared/constants'
+import type { CachedSelectedDb } from '../../shared/types'
+import type { PendingLinkSaveRequest } from '../link-save/types'
+import { createPageWithOptionalUrl } from '../notion-data/page-writer'
 
 type LinkSaveMode = 'auto' | 'ask' | 'off'
-type PendingLinkSaveRequest = {
-  id: string
-  databaseId: string
-  templateId: string
-  selectionText: string
-  pageUrl: string
-  urlProperties: string[]
-  defaultUrlProperty: string | null
-  createdAt: number
-}
 
 function generateRequestId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
@@ -159,47 +151,6 @@ export function handleContextMenuShown(info: chrome.contextMenus.OnShownInfo): v
   })
 }
 
-type CreatePageDeps = {
-  getCachedSelectedDb: (token: string, databaseId: string) => Promise<CachedSelectedDb | null>
-  notionFetch: (token: string, path: string, options?: RequestInit) => Promise<Response>
-}
-
-export async function createPageWithOptionalUrl(
-  token: string,
-  dataSourceId: string,
-  titlePropertyKey: string,
-  titleText: string,
-  templateId: string,
-  urlPropertyKey: string | null,
-  urlValue: string | null,
-  deps: CreatePageDeps
-): Promise<void> {
-  const body: Record<string, unknown> = {
-    parent: { data_source_id: dataSourceId },
-    properties: {
-      [titlePropertyKey]: {
-        title: [{ text: { content: titleText.slice(0, 2000) } }],
-      },
-    },
-    template: { type: 'template_id', template_id: templateId },
-  }
-
-  if (urlPropertyKey && urlValue) {
-    const properties = body.properties as Record<string, unknown>
-    properties[urlPropertyKey] = { url: urlValue }
-  }
-
-  const res = await deps.notionFetch(token, '/v1/pages', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
-
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`Create page failed: ${res.status} ${err}`)
-  }
-}
-
 type ClickDeps = {
   getToken: () => Promise<string | null>
   getCachedSelectedDb: (token: string, databaseId: string) => Promise<CachedSelectedDb | null>
@@ -211,8 +162,8 @@ type ClickDeps = {
 function getLinkSaveMode(): Promise<LinkSaveMode> {
   return new Promise((resolve) => {
     chrome.storage.sync.get([LINK_SAVE_MODE_KEY], (r) => {
-      const raw = String(r[LINK_SAVE_MODE_KEY] || 'auto')
-      resolve(raw === 'ask' || raw === 'off' ? raw : 'auto')
+      const raw = String(r[LINK_SAVE_MODE_KEY] || 'off')
+      resolve(raw === 'auto' || raw === 'ask' || raw === 'off' ? raw : 'off')
     })
   })
 }
@@ -260,6 +211,11 @@ export async function handleContextMenuClick(
   const cached = await deps.getCachedSelectedDb(token, parsedTemplate.databaseId)
   if (!cached) return
 
+  const templateMeta = cached.templates.find((tpl) => tpl.id === parsedTemplate.templateId)
+  const templateName = templateMeta?.name || 'Template'
+  const templateEmoji = templateMeta?.icon?.type === 'emoji' ? templateMeta.icon.emoji : '📄'
+  const templateColor = templateMeta?.color || null
+
   const pageUrl = typeof info.pageUrl === 'string' ? info.pageUrl : ''
   const urlProperties = cached.urlPropertyKeys || []
   const linkMode = await getLinkSaveMode()
@@ -270,6 +226,9 @@ export async function handleContextMenuClick(
       id: generateRequestId(),
       databaseId: parsedTemplate.databaseId,
       templateId: parsedTemplate.templateId,
+      templateName,
+      templateEmoji,
+      templateColor,
       selectionText,
       pageUrl,
       urlProperties,
