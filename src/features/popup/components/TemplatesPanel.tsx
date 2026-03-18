@@ -1,5 +1,5 @@
 import { IconRefresh } from '@tabler/icons-react'
-import type { DataSourceInfo, TemplateInfo } from '../types'
+import type { DataSourceInfo, TemplateInfo } from '@/features/popup/types'
 
 type TemplatesState = {
   currentDataSource: DataSourceInfo | null

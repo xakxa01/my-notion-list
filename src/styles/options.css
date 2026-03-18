@@ -8,7 +8,7 @@
   }
 
   .options-title {
-    @apply mb-4 text-[1.25rem] font-semibold;
+    @apply mb-4 text-center text-[1.25rem] font-semibold;
   }
 
   .options-section {
@@ -35,48 +35,84 @@
     @apply text-[13px] font-semibold text-zinc-800;
   }
 
-  .options-count {
-    @apply inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-zinc-300 bg-zinc-50 text-xs text-zinc-700;
+  .options-actions {
+    @apply flex items-center gap-2.5;
   }
 
-  .options-actions {
-    @apply mb-1.5 flex items-center gap-2.5;
+  .options-actions-row {
+    @apply mb-3 flex flex-wrap items-center justify-between gap-3;
+  }
+
+  .options-tabs-row {
+    @apply mt-3 mb-2 flex items-center justify-end;
+  }
+
+  .options-tabs {
+    @apply w-fit;
+  }
+
+  .options-tabs-list {
+    @apply relative flex items-center gap-1 overflow-visible rounded-full border border-zinc-200 bg-zinc-100 p-1;
+  }
+
+  .options-tabs-cursor {
+    @apply rounded-full border border-zinc-200 bg-white shadow-sm;
+  }
+
+  .options-tab {
+    @apply w-auto flex-none px-3 py-1 text-[12px] font-medium text-zinc-600 transition-colors data-[selected=true]:font-semibold data-[selected=true]:text-zinc-900;
+  }
+
+  .options-tab-content {
+    @apply text-[12px] whitespace-nowrap;
   }
 
   .options-btn {
-    @apply cursor-pointer rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-70;
+    @apply border border-zinc-300 bg-white px-2.5 text-xs text-zinc-800 hover:bg-zinc-50;
   }
 
   .options-inline-note {
     @apply text-xs text-zinc-500;
   }
 
+  .options-inline-spinner {
+    @apply text-zinc-500;
+  }
+
   .options-note {
     @apply mb-2 text-xs text-zinc-500;
   }
 
+  .options-note--center {
+    @apply flex items-center justify-center;
+  }
+
   .options-list {
-    @apply m-0 flex max-h-[180px] list-none flex-col gap-1.5 overflow-auto p-0;
+    @apply m-0 mb-2 flex max-h-[180px] list-none flex-col gap-1.5 overflow-auto p-0;
   }
 
   .options-list-item {
-    @apply rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[14px] text-zinc-900;
+    @apply flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-[15px] text-zinc-900;
   }
 
   .options-list-label {
-    @apply flex cursor-pointer items-center gap-2.5;
+    @apply flex flex-1 cursor-pointer items-center gap-1.5;
   }
 
   .options-ds-icon {
-    @apply flex h-6 w-6 items-center justify-center rounded-md border border-zinc-200 bg-white text-[14px];
+    @apply flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-[16px];
+  }
+
+  .options-ds-icon--emoji {
+    @apply border-transparent bg-transparent;
   }
 
   .options-ds-icon-image {
-    @apply h-4 w-4 rounded;
+    @apply h-5 w-5 rounded;
   }
 
-  .options-checkbox {
-    @apply m-0 h-4 w-4 cursor-pointer;
+  .options-switch {
+    @apply data-[selected=true]:text-zinc-900;
   }
 
   .options-skeleton-list {
@@ -84,20 +120,7 @@
   }
 
   .options-skeleton-row {
-    @apply h-10 w-full rounded-lg bg-zinc-200/70;
-    animation: optionsShimmer 1.5s ease-in-out infinite;
-  }
-
-  @keyframes optionsShimmer {
-    0% {
-      opacity: 0.5;
-    }
-    50% {
-      opacity: 0.9;
-    }
-    100% {
-      opacity: 0.5;
-    }
+    @apply h-10 w-full rounded-lg;
   }
 
   .options-details {
@@ -148,31 +171,75 @@
     @apply h-4 w-4;
   }
 
+  .options-url-icon-wrap {
+    @apply inline-flex items-center;
+  }
+
   .options-url-name {
     @apply text-[13px] text-zinc-800;
   }
 
-  .options-url-pill {
-    @apply inline-flex items-center gap-1 rounded-md bg-zinc-200/80 px-2 py-1 text-[12px] text-zinc-700;
+  .options-url-chip {
+    @apply inline-flex items-center gap-1 bg-zinc-200/80 text-[13px] text-zinc-700;
   }
 
-  .options-url-pill--select {
-    @apply pr-1;
+
+  .options-url-select {
+    width: fit-content;
+    max-width: max-content;
+    flex: 0 0 auto;
   }
 
-  .options-select {
-    @apply rounded-md border border-zinc-300 bg-white px-2 py-1 text-[12px];
+  .options-url-select-base {
+    width: fit-content;
+    max-width: max-content;
   }
 
-  .options-select--pill {
-    @apply border-0 bg-transparent px-1 py-0 text-[12px] text-zinc-700;
+  .options-url-select-trigger {
+    @apply h-7 min-h-0 rounded-full bg-zinc-200/80 px-2 text-[12px] text-zinc-700 shadow-none;
+    width: fit-content;
+    max-width: none;
+    overflow: visible;
+    white-space: nowrap;
+    min-width: max-content;
+  }
+
+  .options-url-select-inner {
+    width: fit-content;
+    max-width: max-content;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+
+  .options-url-select-value {
+    @apply text-[13px] text-zinc-700;
+    width: fit-content;
+    max-width: none !important;
+    white-space: nowrap;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  .options-url-select-listbox {
+    width: max-content;
+    min-width: max-content;
+  }
+
+  .options-url-select-popover {
+    width: max-content;
+    max-width: none;
+    @apply rounded-xl border border-zinc-200 bg-white text-zinc-800;
+  }
+
+  .options-url-select-item {
+    @apply text-[12px] whitespace-nowrap;
   }
 
   .options-btn:focus-visible,
-  .options-checkbox:focus-visible,
   .options-summary:focus-visible,
-  .options-input:focus-visible,
-  .options-select:focus-visible {
+  .options-input:focus-visible {
     @apply outline-none ring-2 ring-zinc-400 ring-offset-1;
   }
 }

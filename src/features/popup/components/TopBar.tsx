@@ -5,7 +5,7 @@ import {
   IconRefresh,
   IconSettings,
 } from '@tabler/icons-react'
-import appLogo from '../../assets/app-logo.svg'
+import appLogo from '@/assets/app-logo.svg'
 
 type TopBarState = {
   token: string | null

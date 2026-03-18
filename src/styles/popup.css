@@ -92,7 +92,7 @@
   }
 
   .btn-primary--auth {
-    @apply py-3 text-[16px] font-semibold;
+    @apply border-0 py-3 text-[16px] font-semibold;
   }
 
   .btn-secondary {
@@ -133,6 +133,11 @@
 
   .order-item {
     @apply mb-1 flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-700 last:mb-0;
+    cursor: grab;
+  }
+
+  .order-item:active {
+    cursor: grabbing;
   }
 
   .order-item-name {

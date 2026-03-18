@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DataSourceInfo } from '../types'
+import type { DataSourceInfo } from '@/features/popup/types'
 
 declare const chrome: {
   runtime: { sendMessage: (msg: unknown, cb: (r: unknown) => void) => void }
@@ -30,12 +30,16 @@ export function usePopupController() {
   const [templatesOrder, setTemplatesOrder] = useState<string[]>([])
   const [draggedTemplate, setDraggedTemplate] = useState<string | null>(null)
   const [pendingTemplateOrder, setPendingTemplateOrder] = useState<string[] | null>(null)
+  const [draggedDataSource, setDraggedDataSource] = useState<string | null>(null)
+  const [pendingDataSourceOrder, setPendingDataSourceOrder] = useState<string[] | null>(null)
   const [showDataSourceOrder, setShowDataSourceOrder] = useState(false)
   const templateFetchInFlight = useRef<Set<string>>(new Set())
   const templateIconFetchInFlight = useRef<Set<string>>(new Set())
   const [templatesLoadingIds, setTemplatesLoadingIds] = useState<Set<string>>(new Set())
   const templateOrderCommitTimer = useRef<number | null>(null)
   const templateDragActive = useRef(false)
+  const dataSourceOrderCommitTimer = useRef<number | null>(null)
+  const dataSourceDragActive = useRef(false)
   const suppressStorageRefreshUntil = useRef(0)
   const loadInFlight = useRef(false)
   const lastLoadTs = useRef(0)
@@ -344,8 +348,27 @@ export function usePopupController() {
         .map((id) => byId.get(id))
         .filter((item): item is DataSourceInfo => Boolean(item))
     })
-    suppressStorageRefreshUntil.current = Date.now() + 2000
-    chrome.runtime.sendMessage({ type: 'SET_DATA_SOURCE_ORDER', order: newOrder }, () => {})
+    setPendingDataSourceOrder(newOrder)
+  }
+
+  const persistDataSourceOrder = () => {
+    if (!pendingDataSourceOrder) return
+    suppressStorageRefreshUntil.current = Date.now() + 2500
+    chrome.runtime.sendMessage(
+      { type: 'SET_DATA_SOURCE_ORDER', order: pendingDataSourceOrder },
+      () => {}
+    )
+    setPendingDataSourceOrder(null)
+  }
+
+  const schedulePersistDataSourceOrder = () => {
+    if (dataSourceOrderCommitTimer.current) {
+      window.clearTimeout(dataSourceOrderCommitTimer.current)
+    }
+    dataSourceOrderCommitTimer.current = window.setTimeout(() => {
+      persistDataSourceOrder()
+      dataSourceOrderCommitTimer.current = null
+    }, 2000)
   }
 
   const persistTemplateOrder = () => {
@@ -422,22 +445,27 @@ export function usePopupController() {
 
     order: {
       dataSources,
+      draggedId: draggedDataSource,
     },
     orderActions: {
-      moveUp: (id: string) => {
-        const index = dataSources.findIndex((s) => s.id === id)
-        if (index <= 0) return
-        const newOrder = dataSources.map((s) => s.id)
-        const [moved] = newOrder.splice(index, 1)
-        newOrder.splice(index - 1, 0, moved)
-        handleReorderDataSources(newOrder)
+      dragStart: (id: string) => {
+        dataSourceDragActive.current = true
+        setDraggedDataSource(id)
       },
-      moveDown: (id: string) => {
-        const index = dataSources.findIndex((s) => s.id === id)
-        if (index === -1 || index >= dataSources.length - 1) return
+      dragEnd: () => {
+        if (!dataSourceDragActive.current) return
+        dataSourceDragActive.current = false
+        setDraggedDataSource(null)
+        schedulePersistDataSourceOrder()
+      },
+      dragOver: (targetId: string, targetIndex: number) => {
+        if (!dataSourceDragActive.current) return
+        if (!draggedDataSource || draggedDataSource === targetId) return
+        const draggedIndex = dataSources.findIndex((s) => s.id === draggedDataSource)
+        if (draggedIndex === -1) return
         const newOrder = dataSources.map((s) => s.id)
-        const [moved] = newOrder.splice(index, 1)
-        newOrder.splice(index + 1, 0, moved)
+        const [moved] = newOrder.splice(draggedIndex, 1)
+        newOrder.splice(targetIndex, 0, moved)
         handleReorderDataSources(newOrder)
       },
     },

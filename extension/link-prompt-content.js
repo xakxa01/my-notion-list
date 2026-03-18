@@ -10,6 +10,22 @@
     return `${value.slice(0, limit).trim()}...`
   }
 
+  function resolveBadgeColors(color) {
+    const colors = {
+      default: { bg: '#f4f4f5', border: '#e4e4e7', text: '#3f3f46' },
+      gray: { bg: '#f1f5f9', border: '#e2e8f0', text: '#334155' },
+      brown: { bg: '#fef3c7', border: '#fde68a', text: '#92400e' },
+      orange: { bg: '#ffedd5', border: '#fed7aa', text: '#9a3412' },
+      yellow: { bg: '#fef9c3', border: '#fde047', text: '#854d0e' },
+      green: { bg: '#dcfce7', border: '#bbf7d0', text: '#166534' },
+      blue: { bg: '#dbeafe', border: '#bfdbfe', text: '#1e40af' },
+      purple: { bg: '#ede9fe', border: '#ddd6fe', text: '#5b21b6' },
+      pink: { bg: '#fce7f3', border: '#fbcfe8', text: '#9d174d' },
+      red: { bg: '#fee2e2', border: '#fecaca', text: '#991b1b' },
+    }
+    return colors[color || ''] || colors.default
+  }
+
   function ensureRoot() {
     let root = document.getElementById(ROOT_ID)
     if (root) return root
@@ -32,24 +48,29 @@
     const style = document.createElement('style')
     style.id = 'notion-link-prompt-style'
     style.textContent = `
-      .notion-link-overlay {
+      .notion-link-root {
         position: fixed;
-        inset: 0;
+        bottom: 16px;
+        right: 16px;
+        left: auto;
+        top: auto;
         display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding: 0;
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         color: #0f0f0f;
         pointer-events: auto;
+        background: transparent;
       }
       .notion-link-card {
-        width: 360px;
+        position: relative;
+        width: 620px;
         max-width: calc(100vw - 32px);
         background: #fff;
-        border: 1px solid #e4e4e7;
-        border-radius: 16px;
-        padding: 20px;
+        border: 1px solid #e6e6ea;
+        border-radius: 10px;
+        padding: 12px 10px;
         box-shadow: 0 20px 40px rgba(0,0,0,0.18);
         animation: notionPromptIn 0.16s ease-out;
       }
@@ -64,8 +85,10 @@
         font-weight: 600;
       }
       .notion-link-block {
-        margin-bottom: 12px;
-        text-align: center;
+        margin-bottom: 14px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
       }
       .notion-link-label {
         display: block;
@@ -73,6 +96,8 @@
         font-size: 12px;
         font-weight: 600;
         color: #3f3f46;
+        width: 95%;
+        text-align: left;
       }
       .notion-link-value {
         border: 1px solid #e4e4e7;
@@ -84,29 +109,18 @@
         word-break: break-word;
       }
       .notion-link-input {
-        width: 100%;
-        max-width: 240px;
-        border: 1px solid #e4e4e7;
-        background: #f4f4f5;
+        width: 95%;
+        max-width: none;
+        border: 1px solid #d9d9df;
+        background: #fafafa;
         border-radius: 10px;
         padding: 8px 10px;
-        font-size: 13px;
-        color: #27272a;
+        font-size: 14px;
+        color: #1f1f23;
         margin: 0 auto;
+        display: block;
       }
       .notion-link-input:focus-visible {
-        outline: none;
-        box-shadow: 0 0 0 2px rgba(120,120,120,0.35);
-      }
-      .notion-link-select {
-        width: 100%;
-        border: 1px solid #d4d4d8;
-        border-radius: 10px;
-        padding: 8px 10px;
-        font-size: 13px;
-        background: #fff;
-      }
-      .notion-link-select:focus-visible {
         outline: none;
         box-shadow: 0 0 0 2px rgba(120,120,120,0.35);
       }
@@ -128,8 +142,9 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        margin-top: 16px;
+        gap: 12px;
+        margin: 18px auto 0;
+        width: 95%;
       }
       .notion-link-actions-left {
         display: flex;
@@ -140,59 +155,112 @@
         display: flex;
         align-items: center;
         gap: 8px;
+        margin-left: auto;
       }
-      .notion-link-actions-right select {
-        min-width: 180px;
+      .notion-link-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        border: none;
+        background: #f4f4f5;
+        color: #3f3f46;
+        border-radius: 999px;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .notion-link-close:hover {
+        background: #e4e4e7;
+      }
+      .notion-link-close svg {
+        width: 16px;
+        height: 16px;
       }
       .notion-link-primary {
-        border: 1px solid #2b2b2f;
-        background: #2b2b2f;
+        border: 1px solid #2f2f33;
+        background: #2f2f33;
         color: #fff;
         border-radius: 12px;
-        padding: 10px 16px;
+        padding: 8px 10px;
         font-size: 14px;
+        min-width: 0;
+        height: 40px;
+        white-space: nowrap;
         cursor: pointer;
         transition: background 0.2s ease;
       }
       .notion-link-primary:hover {
-        background: #1f1f23;
+        background: #242427;
       }
       .notion-link-primary:disabled {
         opacity: 0.7;
         cursor: not-allowed;
       }
       .notion-link-secondary {
-        border: 1px solid #2b2b2f;
+        border: 1px solid #2f2f33;
         background: #fff;
-        color: #2b2b2f;
+        color: #2f2f33;
         border-radius: 12px;
-        padding: 10px 16px;
+        padding: 8px 10px;
         font-size: 14px;
+        min-width: 0;
+        height: 40px;
+        white-space: nowrap;
         cursor: pointer;
         transition: background 0.2s ease;
       }
       .notion-link-secondary:hover {
         background: #f4f4f5;
       }
-      .notion-link-select-inline {
-        min-width: 160px;
-      }
       .notion-link-url-inline {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        border: 1px solid #d4d4d8;
-        border-radius: 10px;
-        padding: 8px 10px;
-        background: #fff;
-        font-size: 13px;
+        border: 1px solid #e4e4e7;
+        border-radius: 999px;
+        padding: 6px 12px;
+        background: #f4f4f5;
+        font-size: 12.5px;
         color: #3f3f46;
       }
-      .notion-link-url-inline img {
+      .notion-link-url-inline svg {
         width: 16px;
         height: 16px;
+        stroke: #2f2f33;
       }
       .notion-link-url-label {
+        font-weight: 600;
+        color: #2b2b2f;
+      }
+      .notion-link-chip-select {
+        border: none;
+        background: transparent;
+        font-size: 12.5px;
+        color: #2b2b2f;
+        font-weight: 600;
+        outline: none;
+        appearance: none;
+        cursor: pointer;
+      }
+      .notion-link-template-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #e4e4e7;
+        border-radius: 999px;
+        padding: 6px 12px;
+        background: #f4f4f5;
+        font-size: 12.5px;
+        color: #3f3f46;
+      }
+      .notion-link-template-emoji {
+        font-size: 14px;
+        line-height: 1;
+      }
+      .notion-link-template-label {
         font-weight: 600;
         color: #2b2b2f;
       }
@@ -204,14 +272,24 @@
     injectStyles()
     const root = ensureRoot()
     root.innerHTML = ''
-
-    const overlay = document.createElement('div')
-    overlay.className = 'notion-link-overlay'
-    overlay.addEventListener('click', () => close(true))
+    root.className = 'notion-link-root'
 
     const card = document.createElement('div')
     card.className = 'notion-link-card'
     card.addEventListener('click', (event) => event.stopPropagation())
+
+    const closeButton = document.createElement('button')
+    closeButton.className = 'notion-link-close'
+    closeButton.type = 'button'
+    closeButton.setAttribute('aria-label', 'Close')
+    closeButton.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6L6 18"></path>
+          <path d="M6 6l12 12"></path>
+        </svg>
+      `
+    closeButton.addEventListener('click', () => close(true))
+    card.appendChild(closeButton)
 
     const title = document.createElement('h1')
     title.className = 'notion-link-title'
@@ -256,10 +334,20 @@
       (urlProperties.length > 0 ? urlProperties[0] : '')
 
     let selectedProperty = selectValue
-    let inlineSelect = null
+
+    const linkBadge = document.createElement('div')
+    linkBadge.className = 'notion-link-url-inline'
+    linkBadge.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+          <path d="M9 15l6 -6"></path>
+          <path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"></path>
+          <path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"></path>
+        </svg>
+      `
     if (urlProperties.length > 1) {
       const select = document.createElement('select')
-      select.className = 'notion-link-select notion-link-select-inline'
+      select.className = 'notion-link-chip-select'
       urlProperties.forEach((prop) => {
         const opt = document.createElement('option')
         opt.value = prop
@@ -270,7 +358,29 @@
       select.addEventListener('change', (e) => {
         selectedProperty = e.target.value
       })
-      inlineSelect = select
+      linkBadge.appendChild(select)
+    } else {
+      const label = document.createElement('span')
+      label.className = 'notion-link-url-label'
+      label.textContent = urlProperties[0] || 'No URL property'
+      linkBadge.appendChild(label)
+    }
+
+    const templateBadge = document.createElement('div')
+    templateBadge.className = 'notion-link-template-inline'
+    const templateEmoji = request.templateEmoji || '📄'
+    const templateName = request.templateName || 'Template'
+    templateBadge.innerHTML = `
+        <span class="notion-link-template-emoji">${templateEmoji}</span>
+        <span class="notion-link-template-label">${truncate(templateName, 26)}</span>
+      `
+    const templateColors = resolveBadgeColors(request.templateColor)
+    if (templateColors) {
+      templateBadge.style.background = templateColors.bg
+      templateBadge.style.borderColor = templateColors.border
+      templateBadge.style.color = templateColors.text
+      const label = templateBadge.querySelector('.notion-link-template-label')
+      if (label) label.style.color = templateColors.text
     }
 
     const actions = document.createElement('div')
@@ -278,6 +388,11 @@
 
     const leftGroup = document.createElement('div')
     leftGroup.className = 'notion-link-actions-left'
+    if (urlProperties.length >= 1) leftGroup.appendChild(linkBadge)
+    leftGroup.appendChild(templateBadge)
+
+    const rightGroup = document.createElement('div')
+    rightGroup.className = 'notion-link-actions-right'
 
     const saveWithoutLink = document.createElement('button')
     saveWithoutLink.className = 'notion-link-secondary'
@@ -317,28 +432,14 @@
       )
     })
 
-    leftGroup.appendChild(saveWithoutLink)
-    leftGroup.appendChild(saveButton)
-
-    const rightGroup = document.createElement('div')
-    rightGroup.className = 'notion-link-actions-right'
-    if (inlineSelect) rightGroup.appendChild(inlineSelect)
-    if (urlProperties.length === 1) {
-      const inlineLabel = document.createElement('div')
-      inlineLabel.className = 'notion-link-url-inline'
-      inlineLabel.innerHTML = `
-        <img src="${chrome.runtime.getURL('icons/icon-link.svg')}" alt="" />
-        <span class="notion-link-url-label">${urlProperties[0]}</span>
-      `
-      rightGroup.appendChild(inlineLabel)
-    }
+    rightGroup.appendChild(saveWithoutLink)
+    rightGroup.appendChild(saveButton)
 
     actions.appendChild(leftGroup)
     actions.appendChild(rightGroup)
     card.appendChild(actions)
 
-    overlay.appendChild(card)
-    root.appendChild(overlay)
+    root.appendChild(card)
   }
 
   function close(cancel) {

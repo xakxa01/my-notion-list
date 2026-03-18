@@ -1,10 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import Popup from './Popup'
-import '../tailwind.css'
+import PopupPage from '@/features/popup/PopupPage'
+import '@/tailwind.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Popup />
+    <PopupPage />
   </StrictMode>
 )

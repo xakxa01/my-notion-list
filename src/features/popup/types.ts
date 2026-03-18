@@ -1,7 +1,4 @@
-export type NotionIcon =
-  | { type: 'emoji'; emoji: string }
-  | { type: 'file'; file: { url: string } }
-  | null
+import type { NotionIcon } from '@/shared/notion/types'
 
 export type TemplateInfo = { id: string; name: string; icon?: NotionIcon }
 
