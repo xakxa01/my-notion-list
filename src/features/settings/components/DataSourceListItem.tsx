@@ -25,7 +25,21 @@ export function DataSourceListItem({
   onSetDefaultUrlProperty,
 }: DataSourceListItemProps) {
   return (
-    <li className="options-list-item">
+    <li
+      className="options-list-item options-list-item--toggleable"
+      onClick={(event) => {
+        if (savingAccess) return
+        if (
+          event.target instanceof Element &&
+          event.target.closest(
+            'button, input, select, [role="switch"], [role="combobox"], .options-url-select-shell, .options-url-chip'
+          )
+        ) {
+          return
+        }
+        onToggleDataSource(database.id, !isActive)
+      }}
+    >
       <div className="options-list-label">
         <Switch
           isSelected={isActive}
