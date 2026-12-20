@@ -57,8 +57,8 @@ Acceptance:
 
 ## Tasks
 
-- T1 | S2 | inline | completed | Establish one layer-neutral Notion icon contract and reusable icon helpers for frontend/background consumers | Risk: none | Evidence: focused RED→GREEN; 10/10 tests, build, lint, diff check pass | Commit: pending
-- T2 | S1,S3 | inline | pending | Extract popup data and template/icon loading responsibilities while retaining async behavior | Risk: item 4 (request ordering and timeout state) | Commit: pending
+- T1 | S2 | inline | completed | Establish one layer-neutral Notion icon contract and reusable icon helpers for frontend/background consumers | Risk: none | Evidence: focused RED→GREEN; 10/10 tests, build, lint, diff check pass | Commit: `ec8bf5b` | Native review deferred by user; local metadata excluded
+- T2 | S1,S3 | inline | completed | Extract popup data and template/icon loading responsibilities while retaining async behavior | Risk: item 4 (request ordering and timeout state) | Evidence: request-epoch regression; 11/11 tests, build, lint, diff check pass | Commit: `1b9f978` | Native review deferred by user
 - T3 | S1,S4 | inline | pending | Extract popup ordering and settings data/action responsibilities where evidence shows independent ownership | Risk: none unless the final diff changes async ordering | Commit: pending
 - T4 | S1-S4 | inline | pending | Run final integration checks, update task evidence, and reconcile local task mirror | Commit: pending
 
@@ -82,3 +82,14 @@ Acceptance:
 - Tests/build/lint were green immediately before this feature: 9 tests passed, build passed, lint passed. No source changes have been made yet.
 - T1 RED: `node --test tests/notion-icons.test.mjs` failed because the shared layer-neutral icon module did not yet exist.
 - T1 GREEN: moved the canonical icon type and pure icon helpers into `shared/notion/`, added the `@shared` alias for frontend and extension consumers, and added parser/icon behavior coverage. Focused test passed; `npm test` passed 10/10; `npm run build`, `npm run lint`, and `git diff --check` passed.
+- T1 delivery: commit `ec8bf5b` (`refactor(shared): centralize Notion icon contract`).
+- T1 native gate: the user explicitly deferred native review for this refactor and excluded `.atl/` and `.serena/` from its scope. The unavailable capture operation is not part of the implementation path; use normal tests, build, lint, and manual/code review instead. No local metadata is changed.
+- T2 RED: the popup extraction review identified that icon-load state was not reset after data-source reloads and stale callbacks could mark a re-signed-in source as loaded.
+- T2 GREEN: `usePopupDataSources` now emits a load version; `usePopupTemplateLoader` resets in-flight/icon state on load or token changes and guards callbacks with a reusable request epoch. Added `tests/popup-async.test.mjs`; `npm test` passes 11/11, build, lint, and `git diff --check` pass.
+- T2 delivery: commit `1b9f978` (`refactor(popup): extract loading responsibilities`). The pre-existing `HARD_SYNC` message gap remains outside this refactor and is not changed here.
+
+### L4 — User clarification
+
+> “o no, esos archivos no están en la revisión. ignoralos por ahora”
+
+- The user explicitly excludes `.atl/` and `.serena/` from this review. Their files remain untouched. Native review is deferred; implementation continues with standard verification.
