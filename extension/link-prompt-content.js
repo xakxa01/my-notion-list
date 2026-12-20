@@ -1,3 +1,5 @@
+/* global chrome */
+
 (function () {
   if (window.__notionLinkPromptInitialized) return
   window.__notionLinkPromptInitialized = true

@@ -28,7 +28,7 @@ export async function notionFetch(
 
   const data = res.data
   const body =
-    data == null
+    data === null || typeof data === 'undefined'
       ? null
       : typeof data === 'string' || data instanceof ArrayBuffer || data instanceof Blob
         ? data
