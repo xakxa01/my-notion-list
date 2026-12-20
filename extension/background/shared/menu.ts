@@ -1,8 +1,5 @@
-import type { NotionIcon } from './types'
-
-export function getTemplateMenuTitle(template: { name: string; icon?: NotionIcon }): string {
-  if (template.icon?.type === 'emoji') return `${template.icon.emoji} ${template.name}`
-  return `📄 ${template.name}`
+export function getTemplateMenuTitle(template: { name: string }): string {
+  return template.name
 }
 
 export function truncateLabel(text: string, maxChars = 20): string {

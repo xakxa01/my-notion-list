@@ -1,6 +1,9 @@
 @layer components {
   .popup-shell {
-    @apply w-[360px] bg-zinc-50 p-3 text-[14px] text-zinc-900;
+    width: 360px;
+    background: #191919;
+    color: rgba(255, 255, 255, 0.92);
+    @apply p-3 text-[14px];
   }
 
   .popup-message {
@@ -8,15 +11,18 @@
   }
 
   .popup-message--connected {
-    @apply bg-emerald-50 text-emerald-700;
+    background: rgba(46, 170, 125, 0.14);
+    color: #73d5a2;
   }
 
   .popup-message--disconnected {
-    @apply bg-amber-50 text-amber-700;
+    background: rgba(224, 169, 66, 0.16);
+    color: #e9c46a;
   }
 
   .popup-hint {
-    @apply mb-3 text-[13px] text-zinc-500;
+    @apply mb-3 text-[13px];
+    color: rgba(255, 255, 255, 0.55);
   }
 
   .popup-hint--centered {
@@ -24,7 +30,9 @@
   }
 
   .popup-card {
-    @apply mb-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3;
+    @apply mb-3 rounded-lg p-3;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: #202020;
   }
 
   .topbar {
@@ -36,23 +44,30 @@
   }
 
   .topbar-title {
-    @apply m-0 flex select-none items-center gap-2 whitespace-nowrap text-[1.1rem] font-semibold;
+    @apply m-0 flex select-none items-center gap-2 whitespace-nowrap text-[1.2rem] font-semibold;
   }
 
   .topbar-logo {
-    @apply h-[22px] w-[22px] shrink-0 select-none object-contain;
+    @apply h-[24px] w-[24px] shrink-0 select-none object-contain;
   }
 
   .topbar-actions {
-    @apply flex items-center overflow-hidden rounded-[9px] border border-zinc-300 bg-zinc-50;
+    @apply flex items-center overflow-hidden rounded-[9px];
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #202020;
   }
 
   .topbar-action-btn {
-    @apply inline-flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-zinc-700 transition hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-70;
+    @apply inline-flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent transition disabled:cursor-not-allowed disabled:opacity-70;
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .topbar-action-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .topbar-action-btn + .topbar-action-btn {
-    @apply border-l border-l-zinc-300;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .control-row {
@@ -64,11 +79,25 @@
   }
 
   .icon-btn {
-    @apply inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed;
+    @apply inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md transition disabled:cursor-not-allowed;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .text-btn {
-    @apply inline-flex h-10 items-center rounded-md border border-zinc-300 bg-white px-3 text-[12px] font-medium text-zinc-800 transition hover:bg-zinc-50;
+    @apply inline-flex h-10 items-center rounded-md px-3 text-[12px] font-medium transition;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  .text-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .sync-icon-glyph {
@@ -83,56 +112,54 @@
     @apply mb-2;
   }
 
-  .auth-label-row {
-    @apply mb-1 flex items-center justify-between gap-2;
-  }
-
-  .auth-label {
-    @apply text-[14px] font-medium text-zinc-800;
-  }
-
-  .help-btn {
-    @apply inline-flex h-[22px] w-[22px] items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-[13px] font-semibold leading-none text-amber-800;
-  }
-
-  .token-row {
-    @apply mb-3 flex items-center overflow-hidden rounded-lg border border-zinc-300 bg-white;
-  }
-
-  .token-input {
-    @apply flex-1 border-none px-3.5 py-3 text-[15px] outline-none;
-  }
-
-  .token-toggle-btn {
-    @apply inline-flex h-11 w-11 items-center justify-center border-0 border-l border-l-zinc-300 bg-white p-0 text-zinc-600;
-  }
-
   .auth-actions {
     @apply flex items-center gap-2.5;
   }
 
   .btn-primary {
-    @apply flex-1 cursor-pointer rounded-lg border border-blue-600 bg-blue-600 px-3 py-2 text-sm text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70;
+    @apply flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-70;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #f1f1ef;
+    color: #191919;
+  }
+
+  .btn-primary:hover {
+    background: #ffffff;
+  }
+
+  .btn-primary--auth {
+    @apply border-0 py-3 text-[16px] font-semibold;
   }
 
   .btn-secondary {
-    @apply flex-1 cursor-pointer rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-70;
+    @apply flex-1 cursor-pointer rounded-lg px-3 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-70;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .loading-panel {
-    @apply mb-3 rounded-lg border border-zinc-200 bg-zinc-100 p-3;
+    @apply mb-3 rounded-lg p-4;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: #202020;
   }
 
   .loading-skeleton {
-    @apply mb-2 h-8 w-full animate-pulse rounded-md border border-zinc-200 bg-white last:mb-0;
+    @apply mb-3 h-9 w-full animate-pulse rounded-lg last:mb-0;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: #2a2a2a;
   }
 
   .loading-skeleton--short {
-    @apply w-3/4;
+    @apply w-2/3;
   }
 
   .loading-skeleton--mid {
-    @apply w-5/6;
+    @apply w-4/5;
   }
 
   .oauth-inline {
@@ -140,19 +167,48 @@
   }
 
   .oauth-logo {
-    @apply block h-4 w-4;
+    @apply block h-5 w-5;
   }
 
   .ds-order-panel {
-    @apply mb-3 rounded-lg border border-zinc-300 bg-zinc-100 p-2;
+    @apply mb-3 rounded-lg p-2;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #1b1b1b;
   }
 
   .plain-list {
     @apply m-0 list-none p-0;
   }
 
-  .draggable-item {
-    @apply mb-1 cursor-grab rounded border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-700 last:mb-0 active:cursor-grabbing;
+  .order-item {
+    @apply mb-1 flex items-center justify-between gap-2 rounded px-2 py-1.5 text-[13px] last:mb-0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.8);
+    cursor: grab;
+  }
+
+  .order-item:active {
+    cursor: grabbing;
+  }
+
+  .order-item-name {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .order-item-actions {
+    @apply flex items-center gap-1.5;
+  }
+
+  .order-move-btn {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-40;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #191919;
+    color: rgba(255, 255, 255, 0.68);
+  }
+
+  .order-move-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .templates-header {
@@ -172,7 +228,8 @@
   }
 
   .ds-title {
-    @apply truncate text-[15px] font-semibold text-zinc-900;
+    @apply truncate text-[15px] font-semibold;
+    color: rgba(255, 255, 255, 0.92);
   }
 
   .sync-icon--inline {
@@ -184,7 +241,10 @@
   }
 
   .template-item {
-    @apply mb-1 flex cursor-grab items-center rounded border border-zinc-200 bg-white px-2 py-1.5 text-[13px] text-zinc-700 last:mb-0 active:cursor-grabbing;
+    @apply mb-1 flex cursor-grab items-center rounded px-2 py-1.5 text-[13px] last:mb-0 active:cursor-grabbing;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #202020;
+    color: rgba(255, 255, 255, 0.8);
   }
 
   .template-icon-wrap {
@@ -200,10 +260,99 @@
   .text-btn:focus-visible,
   .btn-primary:focus-visible,
   .btn-secondary:focus-visible,
-  .token-toggle-btn:focus-visible,
-  .help-btn:focus-visible,
-  .token-input:focus-visible {
-    @apply outline-none ring-2 ring-blue-400 ring-offset-1;
+  .btn-primary:focus-visible,
+  .btn-secondary:focus-visible,
+  .topbar-action-btn:focus-visible,
+  .icon-btn:focus-visible,
+  .text-btn:focus-visible {
+    @apply outline-none ring-2 ring-zinc-400 ring-offset-1;
+  }
+
+  .popup-shell[data-theme='light'] {
+    @apply bg-zinc-50 text-zinc-900;
+  }
+
+  .popup-shell[data-theme='light'] .popup-message--connected {
+    @apply bg-emerald-50 text-emerald-700;
+  }
+
+  .popup-shell[data-theme='light'] .popup-message--disconnected {
+    @apply bg-amber-50 text-amber-700;
+  }
+
+  .popup-shell[data-theme='light'] .popup-hint {
+    @apply text-zinc-500;
+  }
+
+  .popup-shell[data-theme='light'] .popup-card {
+    @apply border-zinc-200 bg-zinc-50;
+  }
+
+  .popup-shell[data-theme='light'] .topbar-actions {
+    @apply border-zinc-300 bg-zinc-50;
+  }
+
+  .popup-shell[data-theme='light'] .topbar-action-btn {
+    @apply text-zinc-700 hover:bg-zinc-100;
+  }
+
+  .popup-shell[data-theme='light'] .topbar-action-btn + .topbar-action-btn {
+    @apply border-l-zinc-300;
+  }
+
+  .popup-shell[data-theme='light'] .icon-btn {
+    @apply border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50;
+  }
+
+  .popup-shell[data-theme='light'] .text-btn {
+    @apply border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50;
+  }
+
+  .popup-shell[data-theme='light'] .btn-primary {
+    @apply border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-900;
+  }
+
+  .popup-shell[data-theme='light'] .btn-secondary {
+    @apply border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50;
+  }
+
+  .popup-shell[data-theme='light'] .loading-panel {
+    @apply border-zinc-200 bg-zinc-100;
+  }
+
+  .popup-shell[data-theme='light'] .loading-skeleton {
+    @apply border-zinc-200 bg-white;
+  }
+
+  .popup-shell[data-theme='light'] .ds-order-panel {
+    @apply border-zinc-300 bg-zinc-100;
+  }
+
+  .popup-shell[data-theme='light'] .order-item {
+    @apply border-zinc-200 bg-white text-zinc-700;
+  }
+
+  .popup-shell[data-theme='light'] .order-move-btn {
+    @apply border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100;
+  }
+
+  .popup-shell[data-theme='light'] .ds-title {
+    @apply text-zinc-900;
+  }
+
+  .popup-shell[data-theme='light'] .template-item {
+    @apply border-zinc-200 bg-white text-zinc-700;
+  }
+}
+
+@layer utilities {
+  @keyframes spinner-rotate {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
   }
 }
 

@@ -1,4 +1,4 @@
-import type { NotionIcon } from './types'
+import type { NotionIcon } from '@shared/notion/types'
 
 export function getTitleFromResult(result: Record<string, unknown>): string {
   if (result.title && Array.isArray(result.title)) {
@@ -21,6 +21,11 @@ export function getTitleFromResult(result: Record<string, unknown>): string {
   return 'Untitled'
 }
 
+export function getIconFromResult(result: Record<string, unknown>): NotionIcon {
+  const raw = (result as { icon?: unknown }).icon
+  return parseNotionIcon(raw)
+}
+
 export function parseNotionIcon(raw: unknown): NotionIcon {
   if (!raw || typeof raw !== 'object') return null
   const icon = raw as Record<string, unknown>
@@ -38,6 +43,18 @@ export function parseNotionIcon(raw: unknown): NotionIcon {
   if (icon.type === 'custom_emoji' && icon.custom_emoji && typeof icon.custom_emoji === 'object') {
     const url = (icon.custom_emoji as Record<string, unknown>).url
     if (url) return { type: 'file', file: { url: String(url) } }
+  }
+  if (icon.type === 'icon' && icon.icon && typeof icon.icon === 'object') {
+    const nativeIcon = icon.icon as Record<string, unknown>
+    if (nativeIcon.name) {
+      return {
+        type: 'icon',
+        icon: {
+          name: String(nativeIcon.name),
+          ...(nativeIcon.color ? { color: String(nativeIcon.color) } : {}),
+        },
+      }
+    }
   }
   return null
 }
