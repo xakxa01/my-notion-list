@@ -56,14 +56,14 @@ export function useSettingsPage(): SettingsController {
     chrome.runtime.sendMessage({ type: 'START_OAUTH' }, (response) => {
       setReconnectLoading(false)
 
-      if ((response as { ok?: boolean }).ok) {
+      if ((response as { ok?: boolean } | undefined)?.ok) {
         setReconnectMessage('Access updated.')
         loadDataSources()
         return
       }
 
       setReconnectMessage(
-        (response as { error?: string }).error || 'Could not update access.'
+        (response as { error?: string } | undefined)?.error || 'Could not update access.'
       )
     })
   }, [loadDataSources])
@@ -83,7 +83,7 @@ export function useSettingsPage(): SettingsController {
     chrome.runtime.sendMessage({ type: 'RESET_STORAGE' }, (response) => {
       setResettingStorage(false)
 
-      if ((response as { ok?: boolean }).ok) {
+      if ((response as { ok?: boolean } | undefined)?.ok) {
         setStorageMessage('Storage reset. Please sign in again.')
         return
       }

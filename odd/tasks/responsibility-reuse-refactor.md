@@ -91,6 +91,7 @@ Acceptance:
 - T3 delivery: commit `9f0b355` (`refactor(settings): extract data loading responsibilities`).
 - T4 final verification: `npm test` passes 11/11; `npm run build`, `npm run lint`, and `git diff --check` pass. The implementation is delivered across commits `ec8bf5b`, `1b9f978`, and `9f0b355`; native review remains deferred by explicit user decision.
 - Post-review fix: corrected the settings storage listener so unrelated local writes no longer close the page; added guarded settings response handling, load-version invalidation for stale preference callbacks, authoritative active-source reconciliation, and overlap-safe access-save state. Added `tests/settings-storage.test.mjs`; verification now passes 12/12 tests, build, lint, and `git diff --check`. Commit: `b0f1d87`.
+- Follow-up hardening: guarded the remaining `GET_DATABASES`, OAuth reconnect, and storage-reset response dereferences; added coverage for `normalizeLinkSaveMode(undefined)`. Verification remains 12/12 tests, build, lint, and `git diff --check`.
 
 ### L4 — User clarification
 

@@ -89,7 +89,9 @@ export function useSettingsData({ onLinkSaveMode }: UseSettingsDataOptions) {
 
       const rawDatabases = (response as { databases?: DbOption[] })?.databases ?? []
       const nextDatabases = Array.from(new Map(rawDatabases.map((db) => [db.id, db])).values())
-      const hasExplicitActiveIds = Array.isArray((response as { activeIds?: unknown }).activeIds)
+      const hasExplicitActiveIds = Array.isArray(
+        (response as { activeIds?: unknown } | undefined)?.activeIds
+      )
       const rawActiveIds = hasExplicitActiveIds
         ? ((response as { activeIds?: string[] }).activeIds ?? [])
         : nextDatabases.map((db) => db.id)

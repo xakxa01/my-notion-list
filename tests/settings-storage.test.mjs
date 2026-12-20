@@ -30,6 +30,7 @@ test('settings storage helpers only close the page when the local token is remov
       false
     )
     assert.equal(normalizeLinkSaveMode('auto'), 'auto')
+    assert.equal(normalizeLinkSaveMode(undefined), 'off')
     assert.equal(normalizeLinkSaveMode('invalid'), 'off')
   } finally {
     await server.close()
