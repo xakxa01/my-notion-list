@@ -60,7 +60,7 @@ Acceptance:
 - T1 | S2 | inline | completed | Establish one layer-neutral Notion icon contract and reusable icon helpers for frontend/background consumers | Risk: none | Evidence: focused RED→GREEN; 10/10 tests, build, lint, diff check pass | Commit: `ec8bf5b` | Native review deferred by user; local metadata excluded
 - T2 | S1,S3 | inline | completed | Extract popup data and template/icon loading responsibilities while retaining async behavior | Risk: item 4 (request ordering and timeout state) | Evidence: request-epoch regression; 11/11 tests, build, lint, diff check pass | Commit: `1b9f978` | Native review deferred by user
 - T3 | S1,S4 | inline | completed | Extract popup ordering and settings data/action responsibilities where evidence shows independent ownership | Risk: none unless the final diff changes async ordering | Evidence: settings extraction preserves public state/actions; 11/11 tests, build, lint, diff check pass | Commit: pending
-- T4 | S1-S4 | inline | pending | Run final integration checks, update task evidence, and reconcile local task mirror | Commit: pending
+- T4 | S1-S4 | inline | completed | Run final integration checks, update task evidence, and reconcile local task mirror | Evidence: 11/11 tests, build, lint, diff check pass; `.atl/` and `.serena/` remain excluded and untouched | Commit: pending
 
 ## Log
 
@@ -88,6 +88,8 @@ Acceptance:
 - T2 GREEN: `usePopupDataSources` now emits a load version; `usePopupTemplateLoader` resets in-flight/icon state on load or token changes and guards callbacks with a reusable request epoch. Added `tests/popup-async.test.mjs`; `npm test` passes 11/11, build, lint, and `git diff --check` pass.
 - T2 delivery: commit `1b9f978` (`refactor(popup): extract loading responsibilities`). The pre-existing `HARD_SYNC` message gap remains outside this refactor and is not changed here.
 - T3 GREEN: moved settings data loading, source metadata enrichment, URL-property defaults, and active-source persistence into reusable `useSettingsData`; `useSettingsPage` retains page-level OAuth, reset, theme, and composition responsibilities. Full tests pass 11/11, build, lint, and `git diff --check` pass.
+- T3 delivery: commit `9f0b355` (`refactor(settings): extract data loading responsibilities`).
+- T4 final verification: `npm test` passes 11/11; `npm run build`, `npm run lint`, and `git diff --check` pass. The implementation is delivered across commits `ec8bf5b`, `1b9f978`, and `9f0b355`; native review remains deferred by explicit user decision.
 
 ### L4 — User clarification
 
