@@ -1,4 +1,4 @@
-import type { NotionIcon } from '@/shared/notion/types'
+import type { NotionIcon } from '@shared/notion/types'
 
 export type TemplateInfo = { id: string; name: string; icon?: NotionIcon }
 

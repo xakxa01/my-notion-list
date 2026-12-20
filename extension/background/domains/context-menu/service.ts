@@ -15,7 +15,7 @@ import { createPageWithOptionalUrl } from '../notion-data/page-writer'
 import {
   getEmojiForNativeIconName,
   getNativeIconGlyph,
-} from '../../../../src/shared/notion/icons'
+} from '@shared/notion/icons'
 
 type LinkSaveMode = 'auto' | 'ask' | 'off'
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { NotionIcon } from './types'
-import { getNativeIconUrl, getNotionIconFallback } from './icons'
+import type { NotionIcon } from '@shared/notion/types'
+import { getNativeIconUrl, getNotionIconFallback } from '@shared/notion/icons'
 
 type NotionIconViewProps = {
   icon?: NotionIcon

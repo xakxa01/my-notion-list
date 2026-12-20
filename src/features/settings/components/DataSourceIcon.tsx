@@ -1,4 +1,4 @@
-import type { NotionIcon } from '@/shared/notion/types'
+import type { NotionIcon } from '@shared/notion/types'
 import { NotionIconView } from '@/shared/notion/NotionIconView'
 
 type DataSourceIconProps = {

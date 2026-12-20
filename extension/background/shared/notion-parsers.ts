@@ -1,4 +1,4 @@
-import type { NotionIcon } from './types'
+import type { NotionIcon } from '@shared/notion/types'
 
 export function getTitleFromResult(result: Record<string, unknown>): string {
   if (result.title && Array.isArray(result.title)) {

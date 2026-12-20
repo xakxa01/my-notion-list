@@ -1,8 +1,6 @@
-export type NotionIcon =
-  | { type: 'emoji'; emoji: string }
-  | { type: 'file'; file: { url: string } }
-  | { type: 'icon'; icon: { name: string; color?: string } }
-  | null
+import type { NotionIcon } from '@shared/notion/types'
+
+export type { NotionIcon } from '@shared/notion/types'
 
 export type CachedSelectedDb = {
   id: string

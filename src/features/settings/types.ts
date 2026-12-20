@@ -1,4 +1,4 @@
-import type { NotionIcon } from '@/shared/notion/types'
+import type { NotionIcon } from '@shared/notion/types'
 import type { ThemeMode } from '@/shared/theme/types'
 
 export type DbOption = {
