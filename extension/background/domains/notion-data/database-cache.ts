@@ -2,6 +2,7 @@ import { SELECTED_DB_CACHE_KEY_PREFIX, TEMPLATE_ORDER_KEY } from '../../shared/c
 import { normalizeDatabaseIds } from '../../shared/ids'
 import { parseNotionIcon } from '../../shared/notion-parsers'
 import type { CachedSelectedDb, NotionIcon } from '../../shared/types'
+import { getTokenCacheIdentity } from '../auth/storage'
 import {
   getOrderedDataSourceIds,
   searchDataSources,
@@ -18,39 +19,85 @@ const metaCache = new Map<
   string,
   { ts: number; data: { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } }
 >()
+const selectedDbCache = new Map<string, { scope: string; ts: number; data: CachedSelectedDb }>()
+const cacheInvalidationVersions = new Map<string, number>()
 
-function getCachedTemplates(id: string, requireIcons: boolean): Template[] | null {
-  const cached = templatesCache.get(id)
+function getCacheInvalidationVersion(id: string): number {
+  return cacheInvalidationVersions.get(id) ?? 0
+}
+
+function getCachedTemplates(
+  cacheKey: string,
+  requireIcons: boolean,
+  forceRefresh = false
+): Template[] | null {
+  if (forceRefresh) return null
+  const cached = templatesCache.get(cacheKey)
   if (!cached) return null
   if (Date.now() - cached.ts > TEMPLATE_CACHE_TTL_MS) {
-    templatesCache.delete(id)
+    templatesCache.delete(cacheKey)
     return null
   }
   if (requireIcons && !cached.withIcons) return null
   return cached.data
 }
 
-function setCachedTemplates(id: string, data: Template[], withIcons: boolean): void {
-  templatesCache.set(id, { ts: Date.now(), data, withIcons })
+function setCachedTemplates(cacheKey: string, data: Template[], withIcons: boolean): void {
+  templatesCache.set(cacheKey, { ts: Date.now(), data, withIcons })
 }
 
 function getCachedMeta(
-  id: string
+  cacheKey: string
 ): { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } | null {
-  const cached = metaCache.get(id)
+  const cached = metaCache.get(cacheKey)
   if (!cached) return null
   if (Date.now() - cached.ts > META_CACHE_TTL_MS) {
-    metaCache.delete(id)
+    metaCache.delete(cacheKey)
     return null
   }
   return cached.data
 }
 
 function setCachedMeta(
-  id: string,
+  cacheKey: string,
   data: { id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] }
 ): void {
-  metaCache.set(id, { ts: Date.now(), data })
+  metaCache.set(cacheKey, { ts: Date.now(), data })
+}
+
+function getSelectedDbCacheKey(scope: string, databaseId: string): string {
+  return `${scope}:${databaseId}`
+}
+
+function readSelectedDbFromStorage(databaseId: string): Promise<{
+  scope: string
+  ts: number
+  data: CachedSelectedDb
+} | null> {
+  return new Promise((resolve) => {
+    chrome.storage.local.get([`${SELECTED_DB_CACHE_KEY_PREFIX}${databaseId}`], (result) => {
+      const entry = result[`${SELECTED_DB_CACHE_KEY_PREFIX}${databaseId}`] as
+        | { scope?: string; ts?: number; data?: CachedSelectedDb }
+        | undefined
+      if (
+        !entry?.scope ||
+        typeof entry.ts !== 'number' ||
+        !Number.isFinite(entry.ts) ||
+        !entry.data ||
+        typeof entry.data !== 'object' ||
+        entry.data.id !== databaseId
+      ) {
+        resolve(null)
+        return
+      }
+      const age = Date.now() - entry.ts
+      if (age < 0 || age > META_CACHE_TTL_MS) {
+        resolve(null)
+        return
+      }
+      resolve({ scope: entry.scope, ts: entry.ts, data: entry.data })
+    })
+  })
 }
 
 function extractUrlPropertyKeys(
@@ -263,7 +310,11 @@ export async function getDataSourceMeta(
   token: string,
   databaseId: string
 ): Promise<{ id: string; name: string; icon: NotionIcon; urlPropertyKeys: string[] } | null> {
-  const cached = getCachedMeta(databaseId)
+  const cacheVersion = getCacheInvalidationVersion(databaseId)
+  const identity = await getTokenCacheIdentity()
+  const cacheKey =
+    identity.token === token ? getSelectedDbCacheKey(identity.scope, databaseId) : null
+  const cached = cacheKey ? getCachedMeta(cacheKey) : null
   if (cached) return cached
   try {
     const full = await getDatabaseFull(token, databaseId)
@@ -273,7 +324,16 @@ export async function getDataSourceMeta(
       icon: full.icon,
       urlPropertyKeys: full.urlPropertyKeys,
     }
-    setCachedMeta(databaseId, meta)
+    if (cacheKey && cacheVersion === getCacheInvalidationVersion(databaseId)) {
+      const currentIdentity = await getTokenCacheIdentity()
+      if (
+        currentIdentity.token === token &&
+        currentIdentity.scope === identity.scope &&
+        cacheVersion === getCacheInvalidationVersion(databaseId)
+      ) {
+        setCachedMeta(cacheKey, meta)
+      }
+    }
     return meta
   } catch {
     return null
@@ -299,9 +359,7 @@ async function listTemplates(
       }
       let color: string | null = null
       const properties = page.properties ?? {}
-      const typeKey = Object.keys(properties).find(
-        (key) => key.trim().toLowerCase() === 'type'
-      )
+      const typeKey = Object.keys(properties).find((key) => key.trim().toLowerCase() === 'type')
       if (typeKey) {
         const prop = properties[typeKey]
         if (prop && typeof prop === 'object') {
@@ -448,18 +506,36 @@ async function listTemplates(
 export async function getTemplatesForDataSource(
   token: string,
   dataSourceId: string,
-  includeIcons = true
+  includeIcons = true,
+  forceRefresh = false
 ): Promise<Template[]> {
-  const cached = getCachedTemplates(dataSourceId, includeIcons)
+  const cacheVersion = getCacheInvalidationVersion(dataSourceId)
+  const identity = await getTokenCacheIdentity()
+  const cacheKey =
+    identity.token === token ? getSelectedDbCacheKey(identity.scope, dataSourceId) : null
+  const cached =
+    cacheKey && cacheVersion === getCacheInvalidationVersion(dataSourceId)
+      ? getCachedTemplates(cacheKey, includeIcons, forceRefresh)
+      : null
   if (cached) return cached
   const templates = await listTemplates(token, dataSourceId, includeIcons)
-  setCachedTemplates(dataSourceId, templates, includeIcons)
+  if (cacheKey && cacheVersion === getCacheInvalidationVersion(dataSourceId)) {
+    const currentIdentity = await getTokenCacheIdentity()
+    if (
+      currentIdentity.token === token &&
+      currentIdentity.scope === identity.scope &&
+      cacheVersion === getCacheInvalidationVersion(dataSourceId)
+    ) {
+      setCachedTemplates(cacheKey, templates, includeIcons)
+    }
+  }
   return templates
 }
 
 async function fetchAndCacheSelectedDb(
   token: string,
-  databaseId: string
+  databaseId: string,
+  forceRefresh = false
 ): Promise<CachedSelectedDb | null> {
   try {
     let dataSourceId = databaseId
@@ -489,7 +565,7 @@ async function fetchAndCacheSelectedDb(
 
     let templates: Template[] = []
     try {
-      templates = await getTemplatesForDataSource(token, dataSourceId, false)
+      templates = await getTemplatesForDataSource(token, dataSourceId, false, forceRefresh)
     } catch {
       templates = []
     }
@@ -505,7 +581,7 @@ async function fetchAndCacheSelectedDb(
       templates: uniqueTemplates,
     }
     return cached
-  } catch (err) {
+  } catch {
     let fallbackName = 'Untitled'
     try {
       const sources = await searchDataSources(token, true)
@@ -535,6 +611,25 @@ export async function clearSelectedDbCaches(ids: string[]): Promise<void> {
   const normalized = normalizeDatabaseIds(ids)
   if (normalized.length === 0) return
 
+  const cacheIds = new Set(normalized)
+  for (const id of normalized) {
+    const cached = selectedDbCache.get(id)
+    if (cached) cacheIds.add(cached.data.dataSourceId)
+    selectedDbCache.delete(id)
+  }
+  for (const id of cacheIds) {
+    cacheInvalidationVersions.set(id, getCacheInvalidationVersion(id) + 1)
+  }
+  for (const cacheKey of templatesCache.keys()) {
+    if ([...cacheIds].some((id) => cacheKey.endsWith(`:${id}`))) {
+      templatesCache.delete(cacheKey)
+    }
+  }
+  for (const cacheKey of metaCache.keys()) {
+    if ([...cacheIds].some((id) => cacheKey.endsWith(`:${id}`))) {
+      metaCache.delete(cacheKey)
+    }
+  }
   const keysToRemove = normalized.map((id) => `${SELECTED_DB_CACHE_KEY_PREFIX}${id}`)
   await new Promise<void>((resolve) => {
     chrome.storage.local.remove(keysToRemove, () => resolve())
@@ -543,9 +638,54 @@ export async function clearSelectedDbCaches(ids: string[]): Promise<void> {
 
 export async function getCachedSelectedDb(
   token: string,
-  databaseId: string
+  databaseId: string,
+  forceRefresh = false
 ): Promise<CachedSelectedDb | null> {
-  return fetchAndCacheSelectedDb(token, databaseId)
+  const cacheVersion = getCacheInvalidationVersion(databaseId)
+  const identity = await getTokenCacheIdentity()
+  const isCurrentToken = identity.token === token
+
+  if (!forceRefresh && isCurrentToken) {
+    const memoryCached = selectedDbCache.get(databaseId)
+    if (
+      memoryCached?.scope === identity.scope &&
+      Date.now() - memoryCached.ts <= META_CACHE_TTL_MS
+    ) {
+      return memoryCached.data
+    }
+
+    const stored = await readSelectedDbFromStorage(databaseId)
+    if (
+      cacheVersion === getCacheInvalidationVersion(databaseId) &&
+      stored?.scope === identity.scope
+    ) {
+      selectedDbCache.set(databaseId, stored)
+      return stored.data
+    }
+  }
+
+  const data = await fetchAndCacheSelectedDb(token, databaseId, forceRefresh)
+  if (!data || !isCurrentToken || cacheVersion !== getCacheInvalidationVersion(databaseId)) {
+    return data
+  }
+
+  const currentIdentity = await getTokenCacheIdentity()
+  if (
+    currentIdentity.token !== token ||
+    currentIdentity.scope !== identity.scope ||
+    cacheVersion !== getCacheInvalidationVersion(databaseId)
+  ) {
+    return data
+  }
+
+  const entry = { scope: identity.scope, ts: Date.now(), data }
+  selectedDbCache.set(databaseId, entry)
+  await new Promise<void>((resolve) => {
+    chrome.storage.local.set({ [`${SELECTED_DB_CACHE_KEY_PREFIX}${databaseId}`]: entry }, () =>
+      resolve()
+    )
+  })
+  return data
 }
 
 async function getDatabaseInfo(
@@ -554,7 +694,7 @@ async function getDatabaseInfo(
   forceRefresh = false
 ): Promise<DatabaseInfo | null> {
   const cached = forceRefresh
-    ? await fetchAndCacheSelectedDb(token, databaseId)
+    ? await getCachedSelectedDb(token, databaseId, true)
     : await getCachedSelectedDb(token, databaseId)
 
   if (!cached) return null
