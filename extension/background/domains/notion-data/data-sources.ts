@@ -7,15 +7,26 @@ import {
 } from '../../shared/constants'
 import { normalizeDatabaseIds, sortIdsByOrder } from '../../shared/ids'
 import { getIconFromResult, getTitleFromResult } from '../../shared/notion-parsers'
+import { getTokenCacheIdentity } from '../auth/storage'
 import { notionFetch } from './notion-client'
 import type { DataSource } from './types'
 
-let inFlightSearch: Promise<DataSource[]> | null = null
-let inMemoryListCache: { ts: number; data: DataSource[] } | null = null
+let inFlightSearch: {
+  token: string
+  scope: string
+  promise: Promise<DataSource[]>
+} | null = null
+let inMemoryListCache: {
+  token: string
+  scope: string
+  ts: number
+  data: DataSource[]
+} | null = null
 const LIST_CACHE_TTL_MS = 2 * 60 * 1000
 
-function getCachedListFromMemory(): DataSource[] | null {
+function getCachedListFromMemory(token: string, scope: string): DataSource[] | null {
   if (!inMemoryListCache) return null
+  if (inMemoryListCache.token !== token || inMemoryListCache.scope !== scope) return null
   if (Date.now() - inMemoryListCache.ts > LIST_CACHE_TTL_MS) {
     inMemoryListCache = null
     return null
@@ -23,12 +34,14 @@ function getCachedListFromMemory(): DataSource[] | null {
   return inMemoryListCache.data
 }
 
-function setCachedList(data: DataSource[]): void {
-  inMemoryListCache = { ts: Date.now(), data }
+function setCachedList(token: string, scope: string, data: DataSource[]): void {
+  const ts = Date.now()
+  inMemoryListCache = { token, scope, ts, data }
   chrome.storage.local.set(
     {
       [DATA_SOURCES_LIST_CACHE_KEY]: {
-        ts: Date.now(),
+        ts,
+        scope,
         data,
       },
     },
@@ -36,13 +49,13 @@ function setCachedList(data: DataSource[]): void {
   )
 }
 
-function getCachedListFromStorage(): Promise<DataSource[] | null> {
+function getCachedListFromStorage(scope: string): Promise<DataSource[] | null> {
   return new Promise((resolve) => {
     chrome.storage.local.get([DATA_SOURCES_LIST_CACHE_KEY], (r) => {
       const entry = r[DATA_SOURCES_LIST_CACHE_KEY] as
-        | { ts?: number; data?: DataSource[] }
+        | { ts?: number; scope?: string; data?: DataSource[] }
         | undefined
-      if (!entry?.ts || !Array.isArray(entry.data)) {
+      if (!entry?.ts || entry.scope !== scope || !Array.isArray(entry.data)) {
         resolve(null)
         return
       }
@@ -144,10 +157,7 @@ export async function getActiveDataSourceIds(availableIds: string[]): Promise<st
   const configured = await getActiveDataSourceSelectionConfigured()
 
   if (!configured) {
-    if (
-      stored === null ||
-      JSON.stringify(stored) !== JSON.stringify(normalizedAvailable)
-    ) {
+    if (stored === null || JSON.stringify(stored) !== JSON.stringify(normalizedAvailable)) {
       await setActiveDataSourceIds(normalizedAvailable, false)
     }
     return normalizedAvailable
@@ -173,78 +183,97 @@ export async function searchDataSources(
   token: string,
   forceRefresh = false
 ): Promise<DataSource[]> {
-  if (!forceRefresh) {
-    const memoryCached = getCachedListFromMemory()
+  const cacheIdentity = await getTokenCacheIdentity()
+  const isCurrentToken = cacheIdentity.token === token
+
+  if (!forceRefresh && isCurrentToken) {
+    const memoryCached = getCachedListFromMemory(token, cacheIdentity.scope)
     if (memoryCached) return memoryCached
-    const stored = await getCachedListFromStorage()
+    const stored = await getCachedListFromStorage(cacheIdentity.scope)
     if (stored) {
-      inMemoryListCache = { ts: Date.now(), data: stored }
+      inMemoryListCache = {
+        token,
+        scope: cacheIdentity.scope,
+        ts: Date.now(),
+        data: stored,
+      }
       return stored
     }
   }
 
-  if (!forceRefresh && inFlightSearch) {
-    return inFlightSearch
+  if (
+    !forceRefresh &&
+    inFlightSearch?.token === token &&
+    inFlightSearch.scope === cacheIdentity.scope
+  ) {
+    return inFlightSearch.promise
   }
 
   const runSearch = async (): Promise<DataSource[]> => {
-  const byId = new Map<string, DataSource>()
+    const byId = new Map<string, DataSource>()
 
-  const fetchSearch = async (payload: Record<string, unknown>): Promise<void> => {
-    let startCursor: string | null = null
-    let hasMore = true
+    const fetchSearch = async (payload: Record<string, unknown>): Promise<void> => {
+      let startCursor: string | null = null
+      let hasMore = true
 
-    while (hasMore) {
-      const body = startCursor ? { ...payload, start_cursor: startCursor } : payload
-      const res = await notionFetch(token, '/v1/search', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      })
-      if (!res.ok) break
+      while (hasMore) {
+        const body = startCursor ? { ...payload, start_cursor: startCursor } : payload
+        const res = await notionFetch(token, '/v1/search', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) break
 
-      const data = (await res.json()) as {
-        results?: Array<{ object: string; id: string; title?: Array<{ plain_text: string }> }>
-        has_more?: boolean
-        next_cursor?: string | null
-      }
-
-      const results = data.results ?? []
-      for (const r of results) {
-        if (r.object !== 'data_source') continue
-        if (!byId.has(r.id)) {
-          byId.set(r.id, {
-            id: r.id,
-            name: getTitleFromResult(r) || 'Untitled',
-            icon: getIconFromResult(r),
-          })
+        const data = (await res.json()) as {
+          results?: Array<{ object: string; id: string; title?: Array<{ plain_text: string }> }>
+          has_more?: boolean
+          next_cursor?: string | null
         }
+
+        const results = data.results ?? []
+        for (const r of results) {
+          if (r.object !== 'data_source') continue
+          if (!byId.has(r.id)) {
+            byId.set(r.id, {
+              id: r.id,
+              name: getTitleFromResult(r) || 'Untitled',
+              icon: getIconFromResult(r),
+            })
+          }
+        }
+
+        hasMore = Boolean(data.has_more)
+        startCursor = data.next_cursor ?? null
       }
-
-      hasMore = Boolean(data.has_more)
-      startCursor = data.next_cursor ?? null
     }
-  }
 
-  await fetchSearch({ filter: { property: 'object', value: 'data_source' }, page_size: 100 })
+    await fetchSearch({ filter: { property: 'object', value: 'data_source' }, page_size: 100 })
 
-  const result = Array.from(byId.values())
-  if (result.length === 0) {
-    console.warn('[Notion] searchDataSources returned 0 data_sources', {
-      forceRefresh,
-    })
+    const result = Array.from(byId.values())
+    if (result.length === 0) {
+      console.warn('[Notion] searchDataSources returned 0 data_sources', {
+        forceRefresh,
+      })
+    }
+    if (result.length > 0 && isCurrentToken) {
+      const currentIdentity = await getTokenCacheIdentity()
+      if (currentIdentity.token === token && currentIdentity.scope === cacheIdentity.scope) {
+        setCachedList(token, cacheIdentity.scope, result)
+      }
+    }
+    return result
   }
-  if (result.length > 0) {
-    setCachedList(result)
-  }
-  return result
-}
 
   const promise = runSearch().finally(() => {
-    inFlightSearch = null
+    if (inFlightSearch?.promise === promise) inFlightSearch = null
   })
 
   if (!forceRefresh) {
-    inFlightSearch = promise
+    inFlightSearch = {
+      token,
+      scope: cacheIdentity.scope,
+      promise,
+    }
   }
 
   return promise

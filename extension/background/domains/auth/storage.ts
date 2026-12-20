@@ -8,6 +8,15 @@ import {
 } from '../../shared/constants'
 
 const TOKEN_KEY = 'notion_token'
+const TOKEN_CACHE_SCOPE_KEY = 'notion_token_cache_scope'
+
+type TokenCacheIdentity = {
+  token: string | null
+  scope: string
+}
+
+let tokenCacheIdentity: TokenCacheIdentity | null = null
+let tokenCacheIdentityPromise: Promise<TokenCacheIdentity> | null = null
 
 export function getToken(): Promise<string | null> {
   return new Promise((resolve) => {
@@ -18,16 +27,70 @@ export function getToken(): Promise<string | null> {
   })
 }
 
+export function getTokenCacheIdentity(): Promise<TokenCacheIdentity> {
+  if (tokenCacheIdentity) return Promise.resolve(tokenCacheIdentity)
+  if (tokenCacheIdentityPromise) return tokenCacheIdentityPromise
+
+  tokenCacheIdentityPromise = new Promise((resolve) => {
+    chrome.storage.local.get([TOKEN_KEY, TOKEN_CACHE_SCOPE_KEY], (r) => {
+      if (tokenCacheIdentity) {
+        resolve(tokenCacheIdentity)
+        return
+      }
+
+      const token =
+        String((r as { notion_token?: string | null }).notion_token || '').trim() || null
+      const storedScope = String(r[TOKEN_CACHE_SCOPE_KEY] || '').trim()
+      const identity = {
+        token,
+        scope: storedScope || crypto.randomUUID(),
+      }
+
+      tokenCacheIdentity = identity
+      if (storedScope) {
+        resolve(identity)
+        return
+      }
+
+      chrome.storage.local.set({ [TOKEN_CACHE_SCOPE_KEY]: identity.scope }, () => resolve(identity))
+    })
+  }).finally(() => {
+    tokenCacheIdentityPromise = null
+  })
+
+  return tokenCacheIdentityPromise
+}
+
 export function setToken(token: string | null): Promise<void> {
   const normalized = typeof token === 'string' ? token.trim() : ''
+  const identity = {
+    token: normalized || null,
+    scope: crypto.randomUUID(),
+  }
+  tokenCacheIdentity = identity
+  tokenCacheIdentityPromise = null
+
   return new Promise((resolve) => {
     if (!normalized) {
       chrome.storage.local.remove([TOKEN_KEY], () => {
-        chrome.storage.local.set({ [DATA_SOURCES_LIST_CACHE_KEY]: '' }, resolve)
+        chrome.storage.local.set(
+          {
+            [DATA_SOURCES_LIST_CACHE_KEY]: '',
+            [TOKEN_CACHE_SCOPE_KEY]: identity.scope,
+          },
+          resolve
+        )
       })
       return
     }
-    chrome.storage.local.set({ [TOKEN_KEY]: normalized, [DATA_SOURCES_LIST_CACHE_KEY]: '' }, resolve)
+    chrome.storage.local.set(
+      {
+        [TOKEN_KEY]: normalized,
+        [DATA_SOURCES_LIST_CACHE_KEY]: '',
+        [TOKEN_CACHE_SCOPE_KEY]: identity.scope,
+      },
+      resolve
+    )
   })
 }
 
