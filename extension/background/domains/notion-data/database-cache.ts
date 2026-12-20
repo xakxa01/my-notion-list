@@ -536,7 +536,8 @@ async function fetchAndCacheSelectedDb(
   token: string,
   databaseId: string,
   forceRefresh = false
-): Promise<CachedSelectedDb | null> {
+): Promise<{ data: CachedSelectedDb; cacheable: boolean } | null> {
+  let loadedMetadata = false
   try {
     let dataSourceId = databaseId
     let name = 'Untitled'
@@ -551,6 +552,7 @@ async function fetchAndCacheSelectedDb(
       icon = full.icon
       titlePropertyKey = full.titlePropertyKey
       urlPropertyKeys = full.urlPropertyKeys
+      loadedMetadata = true
     } catch {
       try {
         const sources = await searchDataSources(token, true)
@@ -580,7 +582,7 @@ async function fetchAndCacheSelectedDb(
       urlPropertyKeys,
       templates: uniqueTemplates,
     }
-    return cached
+    return { data: cached, cacheable: loadedMetadata }
   } catch {
     let fallbackName = 'Untitled'
     try {
@@ -603,7 +605,7 @@ async function fetchAndCacheSelectedDb(
       id: databaseId,
       name: cached.name,
     })
-    return cached
+    return { data: cached, cacheable: false }
   }
 }
 
@@ -664,8 +666,11 @@ export async function getCachedSelectedDb(
     }
   }
 
-  const data = await fetchAndCacheSelectedDb(token, databaseId, forceRefresh)
-  if (!data || !isCurrentToken || cacheVersion !== getCacheInvalidationVersion(databaseId)) {
+  const result = await fetchAndCacheSelectedDb(token, databaseId, forceRefresh)
+  if (!result) return null
+
+  const { data, cacheable } = result
+  if (!cacheable || !isCurrentToken || cacheVersion !== getCacheInvalidationVersion(databaseId)) {
     return data
   }
 

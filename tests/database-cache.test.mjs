@@ -147,7 +147,40 @@ test('future-dated persisted selected database metadata is refetched after resta
   }
 })
 
-async function createHarness(storage = createStorage()) {
+test('degraded selected database metadata is not cached after a failed fetch', async () => {
+  const firstHarness = await createHarness(createStorage(), { failMetadata: true })
+  const sharedStorage = firstHarness.storage
+
+  try {
+    await firstHarness.setToken('account-a')
+    const first = await firstHarness.getCachedSelectedDb('account-a', 'database-1')
+
+    assert.equal(first?.name, 'Untitled')
+    assert.equal(
+      firstHarness.storage.local.values.has('notion_selected_db_cache_database-1'),
+      false
+    )
+  } finally {
+    await firstHarness.close()
+  }
+
+  const restartedHarness = await createHarness(sharedStorage, { failMetadata: true })
+
+  try {
+    await restartedHarness.setToken('account-a')
+    await restartedHarness.getCachedSelectedDb('account-a', 'database-1')
+
+    assert.ok(restartedHarness.requests.length > 0)
+    assert.equal(
+      restartedHarness.storage.local.values.has('notion_selected_db_cache_database-1'),
+      false
+    )
+  } finally {
+    await restartedHarness.close()
+  }
+})
+
+async function createHarness(storage = createStorage(), options = {}) {
   const originalChrome = globalThis.chrome
   const originalAdapter = axios.defaults.adapter
   const requests = []
@@ -158,6 +191,9 @@ async function createHarness(storage = createStorage()) {
     const token = authorization.replace(/^Bearer\s+/, '')
     const path = new URL(config.url).pathname
     requests.push({ path, token })
+    if (options.failMetadata && path === '/v1/data_sources/database-1') {
+      throw new Error('Metadata request failed')
+    }
 
     const isTemplateRequest = path.endsWith('/templates')
     return {
