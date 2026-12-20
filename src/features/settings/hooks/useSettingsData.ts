@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { LINK_SAVE_DEFAULT_URL_PROPERTY_KEY_PREFIX } from '@/features/settings/constants'
 import type { DbOption, LinkSaveMode, UrlPropertyInfo } from '@/features/settings/types'
+import { normalizeLinkSaveMode } from '@/features/settings/storage'
 
 type UseSettingsDataOptions = {
   onLinkSaveMode: (mode: LinkSaveMode) => void
@@ -14,19 +15,21 @@ export function useSettingsData({ onLinkSaveMode }: UseSettingsDataOptions) {
   const [loadingDbs, setLoadingDbs] = useState(false)
   const [dbLoadMessage, setDbLoadMessage] = useState<string | null>(null)
   const [savingAccess, setSavingAccess] = useState(false)
+  const settingsLoadVersion = useRef(0)
+  const pendingAccessSaves = useRef(0)
 
   const loadLinkSettings = useCallback(() => {
+    const loadVersion = ++settingsLoadVersion.current
+
     chrome.runtime.sendMessage({ type: 'GET_LINK_SAVE_SETTINGS' }, (response) => {
-      const rawMode = String((response as { mode?: string }).mode || 'off')
-      onLinkSaveMode(
-        rawMode === 'auto' || rawMode === 'ask' || rawMode === 'off'
-          ? (rawMode as LinkSaveMode)
-          : 'off'
-      )
+      if (loadVersion !== settingsLoadVersion.current) return
+      onLinkSaveMode(normalizeLinkSaveMode((response as { mode?: unknown } | undefined)?.mode))
     })
 
     chrome.runtime.sendMessage({ type: 'GET_DATA_SOURCES_WITH_URL_PROPERTIES' }, (response) => {
-      const sources = ((response as { databases?: UrlPropertyInfo[] }).databases ?? []).map(
+      if (loadVersion !== settingsLoadVersion.current) return
+
+      const sources = ((response as { databases?: UrlPropertyInfo[] } | undefined)?.databases ?? []).map(
         (item) => ({
           id: item.id,
           name: item.name,
@@ -46,6 +49,8 @@ export function useSettingsData({ onLinkSaveMode }: UseSettingsDataOptions) {
       }
 
       chrome.storage.sync.get(storageKeys, (result) => {
+        if (loadVersion !== settingsLoadVersion.current) return
+
         const defaults: Record<string, string> = {}
 
         sources.forEach((item) => {
@@ -104,7 +109,7 @@ export function useSettingsData({ onLinkSaveMode }: UseSettingsDataOptions) {
         chrome.runtime.sendMessage(
           { type: 'GET_DATA_SOURCE_META', dataSourceId: database.id },
           (metaResponse) => {
-            const meta = (metaResponse as { meta?: DbOption | null }).meta ?? null
+            const meta = (metaResponse as { meta?: DbOption | null } | undefined)?.meta ?? null
             if (!meta?.icon && !meta?.name) return
 
             setDatabases((previous) =>
@@ -136,17 +141,26 @@ export function useSettingsData({ onLinkSaveMode }: UseSettingsDataOptions) {
         .map((database) => database.id)
         .filter((databaseId) => currentSet.has(databaseId))
       setActiveIds(nextActiveIds)
+      pendingAccessSaves.current += 1
       setSavingAccess(true)
 
       chrome.runtime.sendMessage(
         { type: 'SET_ACTIVE_DATA_SOURCE_IDS', ids: nextActiveIds },
-        () => setSavingAccess(false)
+        (response: unknown) => {
+          const result = response as { activeIds?: unknown } | undefined
+          if (Array.isArray(result?.activeIds)) {
+            setActiveIds(result.activeIds.filter((value): value is string => typeof value === 'string'))
+          }
+          pendingAccessSaves.current -= 1
+          if (pendingAccessSaves.current === 0) setSavingAccess(false)
+        }
       )
     },
     [activeIds, databases]
   )
 
   const setDefaultUrlProperty = useCallback((databaseId: string, propertyKey: string) => {
+    settingsLoadVersion.current += 1
     setUrlPropertyDefaults((previous) => ({ ...previous, [databaseId]: propertyKey }))
     chrome.runtime.sendMessage(
       { type: 'SET_DEFAULT_URL_PROPERTY', databaseId, propertyKey },

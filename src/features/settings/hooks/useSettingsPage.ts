@@ -7,6 +7,7 @@ import type {
   SettingsViewState,
 } from '@/features/settings/types'
 import { useSettingsData } from './useSettingsData'
+import { shouldCloseSettingsPage } from '@/features/settings/storage'
 
 type SettingsController = {
   state: SettingsViewState
@@ -41,10 +42,7 @@ export function useSettingsPage(): SettingsController {
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
     ) => {
-      if (areaName !== 'local') return
-      if (!changes['notion_token']?.newValue) {
-        window.close()
-      }
+      if (shouldCloseSettingsPage(changes, areaName)) window.close()
     }
 
     chrome.storage.onChanged?.addListener(handleStorageChanged)
