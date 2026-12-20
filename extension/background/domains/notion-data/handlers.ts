@@ -71,9 +71,7 @@ export function createNotionDataMessageHandler({
       getToken()
         .then((token) => {
           if (!token) {
-            return setActiveDataSourceIds(requestedIds, true).then(() =>
-              sendResponse({ ok: true })
-            )
+            return setActiveDataSourceIds(requestedIds, true).then(() => sendResponse({ ok: true }))
           }
 
           return searchDataSources(token).then(async (databases) => {
@@ -146,8 +144,9 @@ export function createNotionDataMessageHandler({
       getToken()
         .then((token) => {
           if (!token) return sendResponse({ templates: [], meta: null })
+          const includeIcons = message.includeIcons !== false
           return Promise.all([
-            getTemplatesForDataSource(token, dataSourceId, true),
+            getTemplatesForDataSource(token, dataSourceId, includeIcons),
             getDataSourceMeta(token, dataSourceId),
           ]).then(([templates, meta]) => sendResponse({ templates, meta }))
         })

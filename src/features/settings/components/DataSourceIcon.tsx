@@ -1,4 +1,5 @@
 import type { NotionIcon } from '@/shared/notion/types'
+import { NotionIconView } from '@/shared/notion/NotionIconView'
 
 type DataSourceIconProps = {
   icon?: NotionIcon
@@ -9,13 +10,7 @@ export function DataSourceIcon({ icon }: DataSourceIconProps) {
     <span
       className={`options-ds-icon ${icon?.type === 'emoji' ? 'options-ds-icon--emoji' : ''}`}
     >
-      {icon?.type === 'emoji' ? (
-        <span>{icon.emoji}</span>
-      ) : icon?.type === 'file' ? (
-        <img src={icon.file.url} alt="" className="options-ds-icon-image" />
-      ) : (
-        <span>📄</span>
-      )}
+      <NotionIconView icon={icon} className="options-ds-icon-image" />
     </span>
   )
 }

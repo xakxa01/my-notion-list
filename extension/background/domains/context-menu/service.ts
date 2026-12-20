@@ -12,6 +12,10 @@ import {
 import type { CachedSelectedDb } from '../../shared/types'
 import type { PendingLinkSaveRequest } from '../link-save/types'
 import { createPageWithOptionalUrl } from '../notion-data/page-writer'
+import {
+  getEmojiForNativeIconName,
+  getNativeIconGlyph,
+} from '../../../../src/shared/notion/icons'
 
 type LinkSaveMode = 'auto' | 'ask' | 'off'
 
@@ -42,7 +46,10 @@ function getTemplateMenuId(databaseId: string, templateId: string): string {
 function getDataSourceMenuTitle(item: CachedSelectedDb): string {
   const name = item.name || 'Untitled'
   if (item.icon?.type === 'emoji') return `${item.icon.emoji} ${name}`
-  if (item.icon) return `📄 ${name}`
+  if (item.icon?.type === 'icon') {
+    const emoji = getEmojiForNativeIconName(item.icon.icon.name)
+    if (emoji) return `${emoji} ${name}`
+  }
   return name
 }
 
@@ -140,7 +147,13 @@ export async function refreshContextMenu(deps: RefreshDeps): Promise<void> {
 
   if (cachedItems.length > 0) {
     await buildContextMenu(cachedItems, deps.getTemplateOrder, deps.sortTemplatesByOrder)
+    return
   }
+
+  // Keep the extension discoverable while data-source details are being loaded.
+  // Without this fallback, refreshContextMenu clears all items and leaves the
+  // extension absent from the context menu after a fresh login.
+  await buildContextMenuNoDb()
 }
 
 export function handleContextMenuShown(info: chrome.contextMenus.OnShownInfo): void {
@@ -213,7 +226,12 @@ export async function handleContextMenuClick(
 
   const templateMeta = cached.templates.find((tpl) => tpl.id === parsedTemplate.templateId)
   const templateName = templateMeta?.name || 'Template'
-  const templateEmoji = templateMeta?.icon?.type === 'emoji' ? templateMeta.icon.emoji : '📄'
+  const templateEmoji =
+    templateMeta?.icon?.type === 'emoji'
+      ? templateMeta.icon.emoji
+      : templateMeta?.icon?.type === 'icon'
+        ? getNativeIconGlyph(templateMeta.icon.icon.name)
+        : '📄'
   const templateColor = templateMeta?.color || null
 
   const pageUrl = typeof info.pageUrl === 'string' ? info.pageUrl : ''
@@ -232,9 +250,10 @@ export async function handleContextMenuClick(
       selectionText,
       pageUrl,
       urlProperties,
-      defaultUrlProperty: defaultProperty && urlProperties.includes(defaultProperty)
-        ? defaultProperty
-        : urlProperties[0],
+      defaultUrlProperty:
+        defaultProperty && urlProperties.includes(defaultProperty)
+          ? defaultProperty
+          : urlProperties[0],
       createdAt: Date.now(),
     }
     await deps.openLinkPrompt(request)

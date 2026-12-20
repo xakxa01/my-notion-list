@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DataSourceInfo } from '@/features/popup/types'
 
 declare const chrome: {
-  runtime: { sendMessage: (msg: unknown, cb: (r: unknown) => void) => void }
+  runtime: {
+    lastError?: { message?: string }
+    sendMessage: (msg: unknown, cb: (r: unknown) => void) => void
+  }
   storage: {
     onChanged?: {
       addListener: (
@@ -36,6 +39,7 @@ export function usePopupController() {
   const templateFetchInFlight = useRef<Set<string>>(new Set())
   const templateIconFetchInFlight = useRef<Set<string>>(new Set())
   const [templatesLoadingIds, setTemplatesLoadingIds] = useState<Set<string>>(new Set())
+  const [templateIconsLoadedIds, setTemplateIconsLoadedIds] = useState<Set<string>>(new Set())
   const templateOrderCommitTimer = useRef<number | null>(null)
   const templateDragActive = useRef(false)
   const dataSourceOrderCommitTimer = useRef<number | null>(null)
@@ -56,6 +60,7 @@ export function usePopupController() {
       if (!effectiveToken) {
         setDataSources([])
         setTemplatesOrder([])
+        setTemplateIconsLoadedIds(new Set())
         setSyncingNow(false)
         return
       }
@@ -83,8 +88,8 @@ export function usePopupController() {
           const raw = (r as { databases?: DataSourceInfo[] })?.databases ?? []
           if (raw.length === 0) {
             chrome.runtime.sendMessage({ type: 'GET_DATABASES' }, (dbRes: unknown) => {
-              const fallbackRaw = (dbRes as { databases?: Array<{ id: string; name: string }> })
-                ?.databases ?? []
+              const fallbackRaw =
+                (dbRes as { databases?: Array<{ id: string; name: string }> })?.databases ?? []
               const fallback = fallbackRaw.map((db) => ({
                 id: db.id,
                 name: db.name,
@@ -93,6 +98,7 @@ export function usePopupController() {
                 templates: [],
               }))
               setDataSources(fallback)
+              setTemplateIconsLoadedIds(new Set())
               if (fallback.length > 0) {
                 setMessage(null)
               }
@@ -106,6 +112,7 @@ export function usePopupController() {
           }
 
           setDataSources(raw)
+          setTemplateIconsLoadedIds(new Set())
           setMessage(null)
           setCurrentIndex((prev) => Math.min(prev, Math.max(0, raw.length - 1)))
           setLoadingSources(false)
@@ -174,7 +181,7 @@ export function usePopupController() {
       })
     }
     chrome.runtime.sendMessage(
-      { type: 'GET_TEMPLATES_FOR_DATA_SOURCE', dataSourceId: source.id, includeIcons: false },
+      { type: 'GET_TEMPLATES_FOR_DATA_SOURCE', dataSourceId: source.id, includeIcons: true },
       (r: unknown) => {
         const response = r as {
           templates?: DataSourceInfo['templates']
@@ -206,6 +213,13 @@ export function usePopupController() {
               }
             })
           )
+          if (hasTemplateUpdate) {
+            setTemplateIconsLoadedIds((prev) => {
+              const next = new Set(prev)
+              next.add(source.id)
+              return next
+            })
+          }
         }
         templateFetchInFlight.current.delete(source.id)
         if (needsTemplates) {
@@ -222,15 +236,50 @@ export function usePopupController() {
   useEffect(() => {
     if (!token || !currentDataSource) return
     if (currentDataSource.templates.length === 0) return
+    if (templateIconsLoadedIds.has(currentDataSource.id)) return
     const needsIcons = currentDataSource.templates.some((t) => !t.icon)
-    if (!needsIcons) return
+    if (!needsIcons) {
+      setTemplateIconsLoadedIds((prev) => {
+        if (prev.has(currentDataSource.id)) return prev
+        const next = new Set(prev)
+        next.add(currentDataSource.id)
+        return next
+      })
+      return
+    }
     if (templateIconFetchInFlight.current.has(currentDataSource.id)) return
 
-    templateIconFetchInFlight.current.add(currentDataSource.id)
+    const dataSourceId = currentDataSource.id
+    if (templateFetchInFlight.current.has(dataSourceId)) return
+    templateIconFetchInFlight.current.add(dataSourceId)
+    setTemplatesLoadingIds((prev) => {
+      const next = new Set(prev)
+      next.add(dataSourceId)
+      return next
+    })
+
+    let settled = false
+    const finishIconLoad = () => {
+      if (settled) return
+      settled = true
+      templateIconFetchInFlight.current.delete(dataSourceId)
+      setTemplateIconsLoadedIds((prev) => {
+        const next = new Set(prev)
+        next.add(dataSourceId)
+        return next
+      })
+      setTemplatesLoadingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(dataSourceId)
+        return next
+      })
+    }
+    const timeoutId = window.setTimeout(finishIconLoad, 20000)
+
     chrome.runtime.sendMessage(
       {
         type: 'GET_TEMPLATES_FOR_DATA_SOURCE',
-        dataSourceId: currentDataSource.id,
+        dataSourceId,
         includeIcons: true,
       },
       (r: unknown) => {
@@ -249,7 +298,7 @@ export function usePopupController() {
           const iconMap = new Map(templates.map((t) => [t.id, t.icon]))
           setDataSources((prev) =>
             prev.map((item) => {
-              if (item.id !== currentDataSource.id) return item
+              if (item.id !== dataSourceId) return item
               return {
                 ...item,
                 templates: item.templates.map((t) => ({
@@ -263,13 +312,17 @@ export function usePopupController() {
             })
           )
         }
-        templateIconFetchInFlight.current.delete(currentDataSource.id)
+        window.clearTimeout(timeoutId)
+        finishIconLoad()
       }
     )
-  }, [currentDataSource, token])
+  }, [currentDataSource, templateIconsLoadedIds, token])
 
+  const templateIconsLoading = Boolean(
+    currentDataSource?.templates.length && !templateIconsLoadedIds.has(currentDataSource.id)
+  )
   const templatesLoading = Boolean(
-    currentDataSource?.id && templatesLoadingIds.has(currentDataSource.id)
+    (currentDataSource?.id && templatesLoadingIds.has(currentDataSource.id)) || templateIconsLoading
   )
 
   useEffect(() => {
@@ -311,19 +364,54 @@ export function usePopupController() {
     setOauthLoading(true)
     setMessage(null)
 
-    chrome.runtime.sendMessage({ type: 'START_OAUTH' }, (r: unknown) => {
+    let settled = false
+    const timeoutId = window.setTimeout(() => {
+      if (settled) return
+      settled = true
       setOauthLoading(false)
-      const res = r as { ok?: boolean; error?: string }
-      if (res?.ok) {
-        chrome.runtime.sendMessage({ type: 'GET_TOKEN' }, (tokenRes: unknown) => {
-          const t = (tokenRes as { token?: string | null })?.token ?? null
-          setTokenState(t)
-          setTimeout(() => loadDataSources(true, t), 200)
-        })
-      } else {
-        setMessage(res?.error || 'Could not sign in with Notion.')
-      }
-    })
+      setMessage('Sign-in timed out. Check the extension service worker and try again.')
+    }, 240_000)
+
+    const finish = () => {
+      if (settled) return false
+      settled = true
+      window.clearTimeout(timeoutId)
+      setOauthLoading(false)
+      return true
+    }
+
+    try {
+      chrome.runtime.sendMessage({ type: 'START_OAUTH' }, (r: unknown) => {
+        if (!finish()) return
+        const runtimeError = chrome.runtime.lastError?.message
+        if (runtimeError) {
+          setMessage(`Could not start Notion sign-in: ${runtimeError}`)
+          return
+        }
+
+        const res = r as { ok?: boolean; error?: string }
+        if (res?.ok) {
+          chrome.runtime.sendMessage({ type: 'GET_TOKEN' }, (tokenRes: unknown) => {
+            const tokenRuntimeError = chrome.runtime.lastError?.message
+            if (tokenRuntimeError) {
+              setMessage(
+                `Sign-in succeeded, but the token could not be loaded: ${tokenRuntimeError}`
+              )
+              return
+            }
+            const t = (tokenRes as { token?: string | null })?.token ?? null
+            setTokenState(t)
+            setTimeout(() => loadDataSources(true, t), 200)
+          })
+        } else {
+          setMessage(res?.error || 'Could not sign in with Notion.')
+        }
+      })
+    } catch (error) {
+      if (!finish()) return
+      const message = error instanceof Error ? error.message : String(error)
+      setMessage(`Could not start Notion sign-in: ${message}`)
+    }
   }
 
   const handleHardSync = () => {
@@ -405,8 +493,10 @@ export function usePopupController() {
 
   const hasMultipleDataSources = Boolean(token) && dataSources.length > 1
   const hasSingleDataSource = Boolean(token) && dataSources.length === 1
-  const showSyncInTopBar = Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
-  const showSourceControls = Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
+  const showSyncInTopBar =
+    Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
+  const showSourceControls =
+    Boolean(token) && !loadingSources && !templatesLoading && hasMultipleDataSources
 
   return {
     message,

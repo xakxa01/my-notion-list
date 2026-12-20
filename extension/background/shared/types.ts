@@ -1,4 +1,8 @@
-export type NotionIcon = { type: 'emoji'; emoji: string } | { type: 'file'; file: { url: string } } | null
+export type NotionIcon =
+  | { type: 'emoji'; emoji: string }
+  | { type: 'file'; file: { url: string } }
+  | { type: 'icon'; icon: { name: string; color?: string } }
+  | null
 
 export type CachedSelectedDb = {
   id: string

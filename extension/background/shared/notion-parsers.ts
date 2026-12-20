@@ -44,5 +44,17 @@ export function parseNotionIcon(raw: unknown): NotionIcon {
     const url = (icon.custom_emoji as Record<string, unknown>).url
     if (url) return { type: 'file', file: { url: String(url) } }
   }
+  if (icon.type === 'icon' && icon.icon && typeof icon.icon === 'object') {
+    const nativeIcon = icon.icon as Record<string, unknown>
+    if (nativeIcon.name) {
+      return {
+        type: 'icon',
+        icon: {
+          name: String(nativeIcon.name),
+          ...(nativeIcon.color ? { color: String(nativeIcon.color) } : {}),
+        },
+      }
+    }
+  }
   return null
 }

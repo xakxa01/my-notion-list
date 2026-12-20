@@ -1,5 +1,6 @@
 import { IconRefresh } from '@tabler/icons-react'
 import type { DataSourceInfo, TemplateInfo } from '@/features/popup/types'
+import { NotionIconView } from '@/shared/notion/NotionIconView'
 
 type TemplatesState = {
   currentDataSource: DataSourceInfo | null
@@ -26,13 +27,7 @@ export function TemplatesPanel({ state, actions }: TemplatesPanelProps) {
     <>
       <div className="templates-header">
         <span className="ds-icon-wrap">
-          {state.currentDataSource?.icon?.type === 'emoji' ? (
-            <span>{state.currentDataSource.icon.emoji}</span>
-          ) : state.currentDataSource?.icon?.type === 'file' ? (
-            <img src={state.currentDataSource.icon.file.url} alt="" className="ds-icon-image" />
-          ) : (
-            <span>📄</span>
-          )}
+          <NotionIconView icon={state.currentDataSource?.icon} className="ds-icon-image" />
         </span>
 
         <div className="ds-title-wrap">
@@ -74,13 +69,7 @@ export function TemplatesPanel({ state, actions }: TemplatesPanelProps) {
               style={{ opacity: state.draggedTemplate === tpl.id ? 0.5 : 1 }}
             >
               <span className="template-icon-wrap">
-                {tpl.icon?.type === 'emoji' ? (
-                  <span>{tpl.icon.emoji}</span>
-                ) : tpl.icon?.type === 'file' ? (
-                  <img src={tpl.icon.file.url} alt="" className="template-icon-image" />
-                ) : (
-                  <span>📄</span>
-                )}
+                <NotionIconView icon={tpl.icon} className="template-icon-image" />
               </span>
               {tpl.name}
             </li>
