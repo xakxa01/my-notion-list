@@ -125,7 +125,7 @@ export default async function handler(req, res) {
     })
     const data = await tokenRes.json().catch(() => ({}))
     if (!tokenRes.ok) {
-      res.status(400).json({ error: 'Token exchange failed.' })
+      res.status(400).json({ error: data.error || 'Token exchange failed.' })
       return
     }
     if (!data.access_token) {

@@ -65,7 +65,7 @@ export function createAuthMessageHandler({
           const raw = error instanceof Error ? error.message : String(error)
           const errorMessage = /cancelado|canceled|blocked|bloqueado/i.test(raw)
             ? 'Sign-in canceled.'
-            : 'Could not sign in to Notion. Check OAuth configuration.'
+            : `Could not sign in to Notion: ${raw}`
           sendResponse({ ok: false, error: errorMessage })
         })
       return true
